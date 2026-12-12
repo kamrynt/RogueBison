@@ -34,11 +34,14 @@ func getAdjacentRoom(dir):
 	
 # generate and return node that contains the map of the entire stage
 # takes in path to stage folder to generate maps out of
+# Room scenes per stage, relative to res://Scenes/Rooms/Stages/
 const STAGE_ROOMS := {
-	"Stage1": {"normal": ["Normal_01", "Normal_02", "Normal_03"], "boss": "BossRoom", "reward": "RewardRoom"},
-	"Stage2": {"normal": ["Normal_01", "Normal_02", "Normal_03"], "boss": "Normal_02", "reward": "Normal_03"},
-	"Stage3": {"normal": ["Normal_01", "Normal_02"], "boss": "Normal_01", "reward": "Normal_02"},
-	"Stage4": {"normal": ["Normal_01", "Normal_02", "Normal_03"], "boss": "BossRoom", "reward": "Normal_03"},
+	"Stage1": {"normal": ["Stage1/Normal_01", "Stage1/Normal_02", "Stage1/Normal_03"], "boss": "Stage1/Normal_04", "reward": "Stage1/RewardRoom"},
+	"Stage2": {"normal": ["Stage2/Normal_01", "Stage2/Normal_02", "Stage2/Normal_03"], "boss": "Stage2/Normal_02", "reward": "Stage2/Normal_03"},
+	"Stage3": {"normal": ["Stage3/Normal_01", "Stage3/Normal_02"], "boss": "Stage3/Normal_01", "reward": "Stage3/Normal_02"},
+	"Stage4": {"normal": ["Stage4/Normal_01", "Stage4/Normal_02", "Stage4/Normal_03"], "boss": "Stage4/BossRoom", "reward": "Stage4/Normal_03"},
+	# Final stage: through the library to the Cramton Auditorium showdown
+	"Final": {"normal": ["Stage3/Normal_01", "Stage3/Normal_02"], "boss": "Final/Auditorium", "reward": "Stage3/Normal_02"},
 }
 # Distance between rooms in world space (rooms are 1200x720 screens)
 const ROOM_SPACING := Vector2(2400, 1600)
@@ -48,7 +51,7 @@ func generate(stageName):
 		print("Unknown stage ", stageName, ", using Stage1")
 		stageName = "Stage1"
 	var cfg = STAGE_ROOMS[stageName]
-	var path = "res://Scenes/Rooms/Stages/%s/" % stageName
+	var path = "res://Scenes/Rooms/Stages/"
 	normal_room_paths = []
 	for n in cfg["normal"]:
 		normal_room_paths.append(path + n + ".tscn")

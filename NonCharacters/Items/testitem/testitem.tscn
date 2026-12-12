@@ -6,6 +6,7 @@
 weaponType = 1
 itemType = 3
 itemName = "Rapid-Fire Pencils"
+description = "Shoot much faster. Each shot does a little less damage."
 cooldown = 0.12
 damage = 14.0
 projectilePath = "res://NonCharacters/Items/testitem/testitemProjectile.tscn"

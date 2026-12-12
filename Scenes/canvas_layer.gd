@@ -129,6 +129,13 @@ func _on_status(t: String) -> void:
 	_status_tween.tween_property(status, "modulate:a", 0.0, 0.6)
 
 func _process(_delta: float) -> void:
+	var need := int(ceil(health.MAX_HEALTH / HP_PER_HEART))
+	while hearts.size() < need:
+		var t := TextureRect.new()
+		t.custom_minimum_size = Vector2(44, 36)
+		t.stretch_mode = TextureRect.STRETCH_KEEP
+		heart_box.add_child(t)
+		hearts.append(t)
 	var hp: float = max(health.health, 0.0)
 	for i in hearts.size():
 		var amount := clampf(hp - i * HP_PER_HEART, 0.0, HP_PER_HEART)
@@ -189,5 +196,34 @@ func _draw_minimap() -> void:
 		elif r.kind == "reward":
 			minimap.draw_rect(Rect2(pos + Vector2(6, 4), Vector2(4, 4)), GOLD)
 
+var popup: PanelContainer
 func _on_hover_item(item) -> void:
-	item_label.text = "" if item == null else "Press E to pick up: %s" % item.itemName
+	if popup and is_instance_valid(popup):
+		popup.queue_free()
+		popup = null
+	if item == null:
+		return
+	popup = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.06, 0.16, 0.92)
+	sb.border_color = GOLD
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(14)
+	popup.add_theme_stylebox_override("panel", sb)
+	var box := VBoxContainer.new()
+	popup.add_child(box)
+	var t := _label(item.itemName, 26)
+	t.add_theme_color_override("font_color", GOLD)
+	box.add_child(t)
+	var desc: String = item.get("description") if item.get("description") else ""
+	if desc != "":
+		var dl := _label(desc, 18)
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dl.custom_minimum_size = Vector2(420, 0)
+		box.add_child(dl)
+	var k := _label("Press E to take it", 16)
+	k.modulate = Color(1, 1, 1, 0.75)
+	box.add_child(k)
+	popup.position = Vector2(370, 500)
+	add_child(popup)

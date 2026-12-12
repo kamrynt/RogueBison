@@ -143,7 +143,9 @@ Distributed under the MIT License. See `LICENSE` for more information.
 - **Q** (or Ctrl+B): summon your Bison companion (Heal or Attack, 10 s cooldown)
 - **E** (or Enter): go through a door or pick up an item   **Esc**: pause
 
-A run has four stages, each with a freshly generated map: the campus classrooms (boss: the Hampton Pirate), Blackburn Cafeteria (the Morgan State Bear), Founders Library (the NC Central Eagle) and the Esports Lounge (the Yellow Hornet). Clear each room to unlock its doors and use the minimap to find the boss. When a boss goes down you choose to finish them off or spare them, and your choices decide which of three endings you get.
+The Hampton Pirate stole the MEAC trophy. To reach him you first beat the other school bosses, one stage each, on freshly generated maps: the campus classrooms (the NC Central Eagle, with crows that throw feathers), Blackburn Cafeteria (the Morgan State Bear and its cubs), the Esports Lounge (the Yellow Hornet and its wasps), and finally Founders Library into Cramton Auditorium, where the Hampton Pirate fights alongside a bomb-throwing crew that keeps calling in reinforcements.
+
+Clear each room to unlock its doors: green arrows mark open doors, red arrows mark locked ones, and barricades mark walls with no door. Reward rooms hold power-ups; walk up to one to see what it does and press E to take it. When a boss goes down you choose to finish them off or spare them, and your choices decide which of three endings you get.
 
 ---
 

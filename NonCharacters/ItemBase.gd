@@ -7,6 +7,7 @@ enum WeaponTypes {Melee,Ranged}
 enum ItemTypes {ActiveSkill,PassiveSkill,Consumable,Weapon}
 @export_enum('ActiveSkill','PassiveSkill','Consumable','Weapon') var itemType
 @export var itemName: String = 'default item'
+@export_multiline var description: String = ''
 @export var cooldown: float = 0
 @export var range: float = 0
 @export var damage: float = 0
@@ -29,7 +30,10 @@ func _process(delta: float) -> void:
 func swapItems():
 	var player : PlayerCharacterBase = get_tree().get_root().get_node('Main2D/Character')
 	if itemType == ItemTypes.Weapon:
-		player.weapon = self
+		if player.has_method("apply_powerup"):
+			player.apply_powerup("pencils")
+		Globals.hoverItem.emit(null)
+		Globals.room_status.emit("%s: %s" % [itemName, description])
 		get_parent().remove_child(self)
 
 

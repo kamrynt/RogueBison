@@ -21,6 +21,37 @@ func _ready() -> void:
 		weapon = load(STARTING_WEAPON).instantiate()
 		weapon.damage = 20.0
 		weapon.cooldown = 0.3
+	# Power-ups carry over between stages
+	healthNode.MAX_HEALTH = 100.0 + 20.0 * Globals.bonus_hearts
+	healthNode.health = healthNode.MAX_HEALTH
+	if Globals.weapon_kind != "":
+		_set_weapon(Globals.weapon_kind)
+
+const HORNET_ARROW := preload("res://assets/hud/hornetprojectile.png")
+var projectile_texture: Texture2D = null
+
+func _set_weapon(kind: String) -> void:
+	match kind:
+		"pencils":
+			weapon.damage = 14.0
+			weapon.cooldown = 0.12
+			projectile_texture = null
+		"hornet_bow":
+			weapon.damage = 40.0
+			weapon.cooldown = 0.38
+			projectile_texture = HORNET_ARROW
+
+func apply_powerup(kind: String) -> void:
+	match kind:
+		"pencils", "hornet_bow":
+			Globals.weapon_kind = kind
+			_set_weapon(kind)
+		"plate":
+			healthNode.health = healthNode.MAX_HEALTH
+		"pride":
+			Globals.bonus_hearts += 1
+			healthNode.MAX_HEALTH += 20.0
+			healthNode.health = healthNode.MAX_HEALTH
 
 func _physics_process(delta):
 	invuln -= delta

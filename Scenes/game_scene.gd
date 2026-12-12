@@ -46,10 +46,10 @@ func _ready() -> void:
 	Music.play_game()
 	if Globals.stage == 1:
 		_show_overlay("ROGUE BISON",
-			"Peri's first day at Howard just got weird. Rival mascots stole the MEAC trophy.\n\n"
+			"Peri's first day at Howard just got weird. The Hampton Pirate stole the MEAC trophy,\nand the rival schools' mascots are standing guard.\n\n"
 			+ "WASD  move      ARROW KEYS  shoot      Q  summon your Bison\n"
 			+ "E  use a door or pick up an item (clear the room first)      ESC  pause\n\n"
-			+ "Fight through 4 stages, beat each mascot boss, and decide whether to spare them.",
+			+ "Beat the Eagle, the Bear and the Hornet, then face the Pirate in Cramton Auditorium.",
 			[["Start", _close_overlay]])
 	else:
 		_show_overlay("STAGE %d" % Globals.stage, Globals.current_stage()["title"], [["Go", _close_overlay]])

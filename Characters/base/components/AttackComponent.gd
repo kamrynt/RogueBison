@@ -67,6 +67,12 @@ func shoot(direction):
 	projectileInstance.dir = direction
 	projectileInstance.spawnPos = parent.global_position + Vector2.from_angle(direction) * 24
 	projectileInstance.spawnRot = direction
+	if parent.get("projectile_texture") != null:
+		var spr = projectileInstance.get_node_or_null("Sprite2D")
+		if spr:
+			spr.texture = parent.projectile_texture
+			spr.scale = Vector2(0.45, 0.45)
+		projectileInstance.rotation = direction
 
 	main.add_child.call_deferred(projectileInstance)
 

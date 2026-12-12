@@ -10,6 +10,8 @@ signal died(enemy)
 @export var max_health := 60.0
 @export var contact_damage := 10.0
 @export var is_boss := false
+@export var melee := false
+@export var projectile_kind := "orb"  # "orb", "feather", "sting", "bomb"
 @export var boss_style := "spread"  # "spread" (pirate), "charge" (bear), "ring" (eagle)
 @export var boss_name := "Boss"
 @export var faces_left := true
@@ -42,51 +44,90 @@ func _ready() -> void:
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.4)
 
+var detour_time := 0.0
+var detour_dir := Vector2.ZERO
+var last_pos := Vector2.ZERO
+var stuck_time := 0.0
+var strafe_sign := 1.0
+
+func _center() -> Vector2:
+	return $CollisionShape2D.global_position
+
 func _physics_process(delta: float) -> void:
 	if not (player and is_instance_valid(player)):
 		return
-	var distance = global_position.distance_to(player.global_position)
+	var to_player: Vector2 = (player.global_position - _center())
+	var distance := to_player.length()
+	to_player = to_player.normalized()
 
-	if distance <= vision_range or is_boss:
-		var to_player = (player.global_position - $CollisionShape2D.global_position).normalized()
-		# Keep a little distance instead of standing on top of the player
-		var keep_away := 70.0 if not is_boss else 140.0
-		velocity = to_player * chase_speed if distance > keep_away else -to_player * speed
-		if charge_time > 0.0:
-			charge_time -= delta
-			velocity = charge_dir * 520.0
-		elif is_boss and boss_style == "ring":
-			# Circle the player instead of walking straight at them
-			velocity = to_player.orthogonal() * chase_speed + to_player * (chase_speed * 0.5 if distance > 260 else -chase_speed * 0.5)
-		if can_attack:
-			if not is_boss:
-				shoot_projectile(to_player)
-			elif boss_style == "charge":
-				boss_charge(to_player)
-			elif boss_style == "ring":
-				shoot_ring()
-			elif boss_style == "hornet":
-				hornet_attack(to_player)
-			else:
-				shoot_spread(to_player)
+	# Everyone in the room engages Peri (rooms are one screen), keeping some spacing
+	var keep_away := (60.0 if melee else 170.0) if not is_boss else 150.0
+	if distance > keep_away:
+		velocity = to_player * chase_speed
 	else:
-		velocity = velocity.normalized() * speed
+		# strafe around Peri instead of parking in one spot
+		velocity = to_player.orthogonal() * strafe_sign * chase_speed * 0.6 - to_player * speed * 0.3
+	if randf() < 0.005:
+		strafe_sign = -strafe_sign
+
+	if charge_time > 0.0:
+		charge_time -= delta
+		velocity = charge_dir * 520.0
+	elif is_boss and boss_style == "ring":
+		velocity = to_player.orthogonal() * chase_speed + to_player * (chase_speed * 0.5 if distance > 260 else -chase_speed * 0.5)
+
+	# Detour around furniture when stuck
+	if detour_time > 0.0:
+		detour_time -= delta
+		velocity = detour_dir * max(chase_speed, 100.0)
+
+	if can_attack and charge_time <= 0.0:
+		if not is_boss:
+			if not melee:
+				shoot_projectile(to_player)
+		elif boss_style == "charge":
+			boss_charge(to_player)
+		elif boss_style == "ring":
+			shoot_ring()
+		elif boss_style == "hornet":
+			hornet_attack(to_player)
+		else:
+			shoot_spread(to_player)
 
 	if sprite is AnimatedSprite2D and abs(velocity.x) > 1.0:
 		sprite.flip_h = (velocity.x > 0) == faces_left
+	elif sprite is Sprite2D and abs(velocity.x) > 1.0:
+		sprite.flip_h = (velocity.x > 0) == faces_left
 
-	var collision = move_and_collide(velocity * delta)
-	# Stay inside the room (some rooms have no wall collision)
-	var room = get_parent()
-	if room is Node2D:
-		var area := Rect2(room.global_position + Vector2(70, 140), Vector2(1020, 480))
-		global_position = global_position.clamp(area.position, area.end)
-	if collision:
-		var other = collision.get_collider()
+	move_and_slide()
+	for i in get_slide_collision_count():
+		var other = get_slide_collision(i).get_collider()
 		if other and other.is_in_group("player") and other.has_method("apply_damage"):
 			other.apply_damage(contact_damage)
-		elif distance > vision_range:
-			set_random_direction()
+
+	# Stay inside the room, and bounce back in from the edges
+	var room = get_parent()
+	if room is Node2D:
+		var area := Rect2(room.global_position + Vector2(70, 150), Vector2(1020, 470))
+		var clamped := global_position.clamp(area.position, area.end)
+		if clamped != global_position:
+			global_position = clamped
+			_start_detour((area.get_center() - global_position).normalized())
+
+	# Stuck check: barely moved while trying to move
+	if velocity.length() > 20.0 and global_position.distance_to(last_pos) < 0.5:
+		stuck_time += delta
+		if stuck_time > 0.25:
+			_start_detour(to_player.orthogonal() * (1.0 if randf() < 0.5 else -1.0))
+	else:
+		stuck_time = 0.0
+	last_pos = global_position
+
+func _start_detour(dir: Vector2) -> void:
+	detour_dir = dir.rotated(randf_range(-0.4, 0.4))
+	detour_time = randf_range(0.4, 0.8)
+	stuck_time = 0.0
+	charge_time = 0.0
 
 func set_random_direction() -> void:
 	var angle = randf_range(0, TAU)
@@ -94,6 +135,7 @@ func set_random_direction() -> void:
 
 func _fire(direction: Vector2) -> void:
 	var bullet = projectile_scene.instantiate()
+	bullet.kind = projectile_kind
 	bullet.global_position = $CollisionShape2D.global_position - Vector2(17, 17)
 	bullet.direction = direction
 	bullet.speed = projectile_speed
@@ -212,8 +254,7 @@ func _vanish(sound: String) -> void:
 	t.tween_callback(queue_free)
 
 func _on_wander_timer_timeout() -> void:
-	if player and is_instance_valid(player) and global_position.distance_to(player.global_position) > vision_range:
-		set_random_direction()
+	pass
 
 
 func _spark() -> void:
