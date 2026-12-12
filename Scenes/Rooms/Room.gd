@@ -15,13 +15,34 @@ var cleared : bool = false
 var kind := "normal"  # "spawn", "normal", "reward", "boss" (set by StageManager)
 
 const ENEMY_SCENE := preload("res://Characters/enemies/enemy.tscn")
-const BOSS_TEXTURE := preload("res://assets/boss/hampton_pirate_walk.png")
+const BOSSES := {
+	"pirate": {"name": "The Hampton Pirate", "sheet": preload("res://assets/boss/hampton_pirate_walk.png"),
+		"frame": Vector2(229, 182), "frames": 15, "fps": 12, "scale": 0.9, "style": "spread",
+		"health": 900.0, "speed": 70.0, "cooldown": 1.4, "faces_left": true},
+	"bear": {"name": "The Morgan State Bear", "sheet": preload("res://assets/boss/morgan_bear_run.png"),
+		"frame": Vector2(215, 196), "frames": 12, "fps": 14, "scale": 0.8, "style": "charge",
+		"health": 1100.0, "speed": 80.0, "cooldown": 2.2, "faces_left": true},
+	"eagle": {"name": "The NC Central Eagle", "sheet": preload("res://assets/boss/eagle_fly.png"),
+		"frame": Vector2(202, 182), "frames": 8, "fps": 10, "scale": 0.8, "style": "ring",
+		"health": 1300.0, "speed": 110.0, "cooldown": 1.6, "faces_left": false},
+	"hornet": {"name": "The Yellow Hornet", "sheet": preload("res://assets/boss/yellow_hornet_fly.png"),
+		"frame": Vector2(194, 217), "frames": 16, "fps": 20, "scale": 0.7, "style": "hornet",
+		"health": 1500.0, "speed": 130.0, "cooldown": 1.1, "faces_left": true},
+}
 # Playable area inside a room, in room-local pixels
 const SPAWN_AREA := Rect2(160, 220, 880, 380)
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	# spawns monsters
-	pass
+	# Some rooms (Stage 2 and 3) were built without door signals; wire any missing ones here
+	for pair in [["TopBox", Globals.N], ["BottomBox", Globals.S], ["LeftBox", Globals.W], ["RightBox", Globals.E]]:
+		var box: Area2D = get_node_or_null(pair[0])
+		if box == null:
+			continue
+		var dir: int = pair[1]
+		if box.body_entered.get_connections().is_empty():
+			box.body_entered.connect(func(b): handleDoorBodyEntered(dir, b))
+		if box.body_exited.get_connections().is_empty():
+			box.body_exited.connect(func(b): handleDoorBodyExited(b))
 
 #func spawnMonsters(target):
 	#if main != null and !cleared:
@@ -60,30 +81,35 @@ func _spawnEnemy(target: Node2D) -> Node2D:
 	return e
 
 func _spawnBoss() -> void:
+	var cfg: Dictionary = BOSSES.get(Globals.current_stage()["boss"], BOSSES["pirate"])
 	var boss = ENEMY_SCENE.instantiate()
 	boss.is_boss = true
-	boss.max_health = 900.0
-	boss.chase_speed = 70.0
-	boss.attack_cooldown = 1.4
+	boss.boss_style = cfg["style"]
+	boss.boss_name = cfg["name"]
+	boss.faces_left = cfg["faces_left"]
+	boss.max_health = cfg["health"]
+	boss.chase_speed = cfg["speed"]
+	boss.attack_cooldown = cfg["cooldown"]
 	boss.contact_damage = 20.0
 	boss.global_position = global_position + Vector2(560, 300)
-	# Swap the robot sprite for the Hampton Pirate
+	# Swap the robot sprite for the mascot
 	var old = boss.get_node("Sprite2D")
 	boss.remove_child(old)
 	old.free()
 	var frames := SpriteFrames.new()
 	frames.add_animation("walk")
-	frames.set_animation_speed("walk", 12)
-	for i in 15:
+	frames.set_animation_speed("walk", cfg["fps"])
+	var fsize: Vector2 = cfg["frame"]
+	for i in cfg["frames"]:
 		var at := AtlasTexture.new()
-		at.atlas = BOSS_TEXTURE
-		at.region = Rect2(i * 229, 0, 229, 182)
+		at.atlas = cfg["sheet"]
+		at.region = Rect2(i * fsize.x, 0, fsize.x, fsize.y)
 		frames.add_frame("walk", at)
 	var anim := AnimatedSprite2D.new()
 	anim.name = "Sprite2D"
 	anim.sprite_frames = frames
 	anim.position = Vector2(25, 0)
-	anim.scale = Vector2(0.9, 0.9)
+	anim.scale = Vector2.ONE * cfg["scale"]
 	anim.play("walk")
 	boss.add_child(anim)
 	var shape := RectangleShape2D.new()
@@ -93,7 +119,8 @@ func _spawnBoss() -> void:
 	col.position = Vector2(25, 10)
 	add_child(boss)
 	monsters.append(boss)
-	Globals.room_status.emit("BOSS: The Hampton Pirate")
+	Globals.room_status.emit("BOSS: " + cfg["name"])
+
 
 func spawnMonsters(target: Node2D) -> void:
 	match kind:
@@ -123,13 +150,15 @@ func _process(delta: float) -> void:
 	if active and not cleared and aliveMonsters() == 0:
 		cleared = true
 		monsters.clear()
-		Sfx.play("clear")
-		Globals.room_status.emit("Room clear! Walk to a door and press E")
+		if kind != "boss":
+			Sfx.play("clear")
+			Globals.room_status.emit("Room clear! Walk to a door and press E")
 	if entered and cleared and Input.is_action_pressed("interact"):
 		entered = false
 		Globals.change_rooms.emit(lastDir)
 
 var active := false
+var visited := false
 
 func setInactive():
 	active = false
@@ -139,6 +168,7 @@ func setInactive():
 
 func setActive(target):
 	active = true
+	visited = true
 	if not cleared:
 		spawnMonsters(target)
 		if kind == "normal":

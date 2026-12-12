@@ -19,7 +19,7 @@ var waves := [5, 4, 3, 3, 3, 2]
 var current_wave := 0
 
 func _ready() -> void:
-	var generated_scene = mapGenerator.generate('Stage1')
+	var generated_scene = mapGenerator.generate(Globals.current_stage()["folder"])
 	var current_scene = get_tree().current_scene
 	if current_scene:
 		current_scene.add_child(generated_scene)
@@ -27,8 +27,14 @@ func _ready() -> void:
 	else:
 		print("No current scene found.")
 
-	Globals.room_status.emit("Find the boss room. WASD to move, arrow keys to shoot")
+	Globals.room_status.emit("Stage %d: %s. Find the boss room" % [Globals.stage, Globals.current_stage()["title"]])
 	mapGenerator.spawnRoom.setActive(%Character)
+	# The shoe shelf prop only belongs in the first classroom
+	if Globals.stage > 1 and has_node("Bookshelf"):
+		$Bookshelf.queue_free()
+	# Carry Peri's health over from the previous stage
+	if Globals.carry_health > 0.0:
+		player.get_node("HealthComponent").health = Globals.carry_health
 
 	Globals.change_rooms.connect(Callable(self, "handleRoomChange"))
 	# Enemies now spawn per room (see Room.gd) instead of on a global wave timer
@@ -38,12 +44,15 @@ func _ready() -> void:
 	Globals.player_died.connect(_on_player_died)
 	Globals.boss_defeated.connect(_on_boss_defeated)
 	Music.play_game()
-	_show_overlay("ROGUE BISON",
-		"Peri's first day at Howard just got weird. Rival mascots stole the trophy.\n\n"
-		+ "WASD  move      ARROW KEYS  shoot      Q  summon your Bison\n"
-		+ "E  use a door or pick up an item (clear the room first)      ESC  pause\n\n"
-		+ "Find and defeat the boss to win.",
-		[["Start", _close_overlay]])
+	if Globals.stage == 1:
+		_show_overlay("ROGUE BISON",
+			"Peri's first day at Howard just got weird. Rival mascots stole the MEAC trophy.\n\n"
+			+ "WASD  move      ARROW KEYS  shoot      Q  summon your Bison\n"
+			+ "E  use a door or pick up an item (clear the room first)      ESC  pause\n\n"
+			+ "Fight through 4 stages, beat each mascot boss, and decide whether to spare them.",
+			[["Start", _close_overlay]])
+	else:
+		_show_overlay("STAGE %d" % Globals.stage, Globals.current_stage()["title"], [["Go", _close_overlay]])
 	
 	
 func handleRoomChange(dir):
@@ -53,6 +62,7 @@ func handleRoomChange(dir):
 
 	var adjRoom = mapGenerator.getAdjacentRoom(dir)
 	if adjRoom is Room:
+		_fade()
 		mapGenerator.currentRoom.setInactive()
 		mapGenerator.currentRoom = adjRoom
 		# Move the player first so enemies don't spawn on top of them
@@ -137,10 +147,8 @@ const FONT := preload("res://assets/fonts/PixelifySans-Bold.ttf")
 const NAVY := Color(0, 0.227, 0.388)
 const RED := Color(0.898, 0.098, 0.216)
 var overlay: CanvasLayer = null
-var _run_time := 0.0
-
 func _physics_process(delta: float) -> void:
-	_run_time += delta
+	Globals.run_time += delta
 
 func _show_overlay(title: String, body: String, buttons: Array) -> void:
 	_close_overlay()
@@ -213,10 +221,18 @@ func _close_overlay() -> void:
 
 func _restart() -> void:
 	_close_overlay()
+	Globals.reset_run()
+	get_tree().reload_current_scene()
+
+func _next_stage() -> void:
+	_close_overlay()
+	Globals.carry_health = min(player.get_node("HealthComponent").health + 40.0, player.get_node("HealthComponent").MAX_HEALTH)
+	Globals.stage += 1
 	get_tree().reload_current_scene()
 
 func _to_menu() -> void:
 	_close_overlay()
+	Globals.reset_run()
 	Music.play_menu()
 	get_tree().change_scene_to_file("res://Scenes/MenuScene.tscn")
 
@@ -226,10 +242,71 @@ func _on_player_died() -> void:
 	_show_overlay("KNOCKED OUT", "The mascots win this round. Peri will be back.",
 		[["Try again", _restart], ["Main menu", _to_menu]])
 
-func _on_boss_defeated() -> void:
-	await get_tree().create_timer(1.2).timeout
+func _on_boss_defeated(boss) -> void:
+	# Clear out any minions, then let the player decide the boss's fate
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e != boss and is_instance_valid(e) and e.has_method("apply_damage"):
+			e.apply_damage(100000)
+	await get_tree().create_timer(0.8).timeout
+	if not is_instance_valid(boss):
+		return
+	_show_overlay(boss.boss_name.to_upper(), "Do you want to finish off the boss or spare them?",
+		[["Finish off", func(): _resolve_boss(boss, false)], ["Spare", func(): _resolve_boss(boss, true)]])
+
+func _resolve_boss(boss, spared: bool) -> void:
+	_close_overlay()
+	var hc = player.get_node("HealthComponent")
+	if spared:
+		Globals.spared += 1
+		hc.health = min(hc.health + 30.0, hc.MAX_HEALTH)
+		Globals.room_status.emit("You spared %s. Peri feels lighter (+30 HP)" % boss.boss_name)
+		if is_instance_valid(boss): boss.spare()
+	else:
+		Globals.finished += 1
+		Globals.room_status.emit("%s is finished." % boss.boss_name)
+		if is_instance_valid(boss): boss.finish_off()
+	await get_tree().create_timer(1.4).timeout
 	Sfx.play("victory")
-	var mins := int(_run_time) / 60
-	var secs := int(_run_time) % 60
-	_show_overlay("VICTORY!", "The Hampton Pirate is down and the trophy is coming home.\nRun time: %d:%02d\n\nThat's The Real HU." % [mins, secs],
+	if Globals.stage < Globals.STAGES.size():
+		var next: String = Globals.STAGES[Globals.stage]["title"]
+		_show_overlay("STAGE CLEAR!", "Next up: %s\n\nPeri recovers 40 HP." % next,
+			[["Continue", _next_stage], ["Main menu", _to_menu]])
+		return
+	var mins := int(Globals.run_time) / 60
+	var secs := int(Globals.run_time) % 60
+	var ending: String
+	if Globals.spared == Globals.STAGES.size():
+		ending = "UNITY ENDING\nYou spared every rival. They return the MEAC trophy together, and the whole conference shows up for Homecoming."
+	elif Globals.finished == Globals.STAGES.size():
+		ending = "CHAMPION ENDING\nNo mercy, no rivals left standing. The trophy is back at Howard, but the Yard is quiet."
+	else:
+		ending = "LEGACY ENDING\nSome rivals you spared, some you didn't. The trophy is home, and Peri has left her mark."
+	_show_overlay("VICTORY!", "%s\n\nSpared %d · Finished %d · Run time %d:%02d\nThat's The Real HU." % [ending, Globals.spared, Globals.finished, mins, secs],
 		[["Play again", _restart], ["Main menu", _to_menu]])
+
+
+# === POLISH: room fade and screen shake ===
+var _fade_layer: CanvasLayer
+var _fade_rect: ColorRect
+
+func _fade() -> void:
+	if _fade_layer == null:
+		_fade_layer = CanvasLayer.new()
+		_fade_layer.layer = 40
+		_fade_rect = ColorRect.new()
+		_fade_rect.color = Color(0, 0.03, 0.08)
+		_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_fade_layer.add_child(_fade_rect)
+		add_child(_fade_layer)
+	_fade_rect.modulate.a = 1.0
+	create_tween().tween_property(_fade_rect, "modulate:a", 0.0, 0.35)
+
+func shake(strength := 8.0) -> void:
+	var cam: Camera2D = get_viewport().get_camera_2d()
+	if cam == null:
+		return
+	var t := create_tween()
+	for i in 6:
+		t.tween_property(cam, "offset", Vector2(randf_range(-1, 1), randf_range(-1, 1)) * strength, 0.03)
+	t.tween_property(cam, "offset", Vector2.ZERO, 0.04)

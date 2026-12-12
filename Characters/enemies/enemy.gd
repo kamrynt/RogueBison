@@ -10,6 +10,11 @@ signal died(enemy)
 @export var max_health := 60.0
 @export var contact_damage := 10.0
 @export var is_boss := false
+@export var boss_style := "spread"  # "spread" (pirate), "charge" (bear), "ring" (eagle)
+@export var boss_name := "Boss"
+@export var faces_left := true
+var charge_time := 0.0
+var charge_dir := Vector2.ZERO
 
 var health: float
 var player: Node2D
@@ -47,18 +52,35 @@ func _physics_process(delta: float) -> void:
 		# Keep a little distance instead of standing on top of the player
 		var keep_away := 70.0 if not is_boss else 140.0
 		velocity = to_player * chase_speed if distance > keep_away else -to_player * speed
+		if charge_time > 0.0:
+			charge_time -= delta
+			velocity = charge_dir * 520.0
+		elif is_boss and boss_style == "ring":
+			# Circle the player instead of walking straight at them
+			velocity = to_player.orthogonal() * chase_speed + to_player * (chase_speed * 0.5 if distance > 260 else -chase_speed * 0.5)
 		if can_attack:
-			if is_boss:
-				shoot_spread(to_player)
-			else:
+			if not is_boss:
 				shoot_projectile(to_player)
+			elif boss_style == "charge":
+				boss_charge(to_player)
+			elif boss_style == "ring":
+				shoot_ring()
+			elif boss_style == "hornet":
+				hornet_attack(to_player)
+			else:
+				shoot_spread(to_player)
 	else:
 		velocity = velocity.normalized() * speed
 
 	if sprite is AnimatedSprite2D and abs(velocity.x) > 1.0:
-		sprite.flip_h = velocity.x > 0  # pirate art faces left
+		sprite.flip_h = (velocity.x > 0) == faces_left
 
 	var collision = move_and_collide(velocity * delta)
+	# Stay inside the room (some rooms have no wall collision)
+	var room = get_parent()
+	if room is Node2D:
+		var area := Rect2(room.global_position + Vector2(70, 140), Vector2(1020, 480))
+		global_position = global_position.clamp(area.position, area.end)
 	if collision:
 		var other = collision.get_collider()
 		if other and other.is_in_group("player") and other.has_method("apply_damage"):
@@ -94,6 +116,50 @@ func shoot_spread(direction: Vector2) -> void:
 		var t := float(i) / float(count - 1) - 0.5
 		_fire(direction.rotated(t * spread))
 
+func boss_charge(direction: Vector2) -> void:
+	# Bear: wind up, then charge across the room, then a short shot burst
+	can_attack = false
+	var enraged := health < max_health * 0.5
+	attack_timer.start(attack_cooldown * (0.65 if enraged else 1.0))
+	if sprite:
+		var t := create_tween()
+		t.tween_property(sprite, "modulate", Color(1.6, 0.6, 0.6), 0.25)
+		t.tween_property(sprite, "modulate", Color.WHITE, 0.1)
+	await get_tree().create_timer(0.35).timeout
+	if not is_inside_tree() or health <= 0:
+		return
+	charge_dir = direction
+	charge_time = 0.7
+	for i in (5 if enraged else 3):
+		_fire(direction.rotated(randf_range(-0.5, 0.5)))
+
+var hornet_turn := 0
+func hornet_attack(direction: Vector2) -> void:
+	# Yellow Hornet: alternates a stinger burst with a dive, faster when hurt
+	hornet_turn += 1
+	if hornet_turn % 3 == 0:
+		boss_charge(direction)
+		return
+	can_attack = false
+	var enraged := health < max_health * 0.5
+	attack_timer.start(attack_cooldown * (0.6 if enraged else 1.0))
+	for i in (5 if enraged else 3):
+		if not is_inside_tree() or health <= 0:
+			return
+		var to_p = (player.global_position - $CollisionShape2D.global_position).normalized() if is_instance_valid(player) else direction
+		_fire(to_p)
+		await get_tree().create_timer(0.12).timeout
+
+func shoot_ring() -> void:
+	# Eagle: rings of feathers, denser below half health
+	can_attack = false
+	var enraged := health < max_health * 0.5
+	attack_timer.start(attack_cooldown * (0.7 if enraged else 1.0))
+	var count := 16 if enraged else 10
+	var offset := randf() * TAU
+	for i in count:
+		_fire(Vector2.from_angle(offset + TAU * i / count))
+
 func _on_attack_timer_timeout() -> void:
 	can_attack = true
 
@@ -102,6 +168,7 @@ func apply_damage(amount: float) -> void:
 		return
 	health -= amount
 	Sfx.play("hit")
+	_spark()
 	if sprite:
 		var t := create_tween()
 		t.tween_property(sprite, "modulate", Color(3, 3, 3), 0.05)
@@ -110,10 +177,33 @@ func apply_damage(amount: float) -> void:
 		_die()
 
 func _die() -> void:
-	Sfx.play("boss_die" if is_boss else "enemy_die")
-	died.emit(self)
 	if is_boss:
-		Globals.boss_defeated.emit()
+		# Bosses kneel and wait for Peri's choice (see game_scene: finish off or spare)
+		set_physics_process(false)
+		attack_timer.stop()
+		$CollisionShape2D.set_deferred("disabled", true)
+		if sprite:
+			sprite.modulate = Color(0.6, 0.6, 0.7)
+			if sprite is AnimatedSprite2D:
+				sprite.speed_scale = 0.3
+		Sfx.play("hit")
+		Globals.boss_defeated.emit(self)
+		return
+	_vanish("enemy_die")
+
+func finish_off() -> void:
+	_vanish("boss_die")
+
+func spare() -> void:
+	died.emit(self)
+	var t := create_tween()
+	t.tween_property(self, "position", position + Vector2(0, -80), 0.8)
+	t.parallel().tween_property(self, "modulate:a", 0.0, 0.8)
+	t.tween_callback(queue_free)
+
+func _vanish(sound: String) -> void:
+	Sfx.play(sound)
+	died.emit(self)
 	set_physics_process(false)
 	$CollisionShape2D.set_deferred("disabled", true)
 	var t := create_tween()
@@ -124,3 +214,22 @@ func _die() -> void:
 func _on_wander_timer_timeout() -> void:
 	if player and is_instance_valid(player) and global_position.distance_to(player.global_position) > vision_range:
 		set_random_direction()
+
+
+func _spark() -> void:
+	var p := CPUParticles2D.new()
+	p.one_shot = true
+	p.emitting = true
+	p.amount = 10
+	p.lifetime = 0.35
+	p.explosiveness = 1.0
+	p.spread = 180.0
+	p.initial_velocity_min = 80.0
+	p.initial_velocity_max = 180.0
+	p.gravity = Vector2.ZERO
+	p.scale_amount_min = 2.0
+	p.scale_amount_max = 4.0
+	p.color = Color(1, 0.85, 0.3)
+	p.position = $CollisionShape2D.position
+	add_child(p)
+	get_tree().create_timer(0.6).timeout.connect(p.queue_free)
