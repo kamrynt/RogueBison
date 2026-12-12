@@ -2,8 +2,10 @@ extends Room
 ## Esports lounge room, built in code from a pre-drawn background (original pixel art).
 
 @export var background: Texture2D
-
-const WALL_TOP := 132.0
+## Height of the back wall in pixels (floor starts below it)
+@export var wall_top := 132.0
+## Extra solid furniture (room-local rects), e.g. auditorium seating
+@export var obstacles: Array[Rect2] = []
 const DOOR_GLOW := Color(0.25, 0.9, 1.0, 0.85)
 
 func _init() -> void:
@@ -23,12 +25,14 @@ func _init() -> void:
 		c.shape = r
 		a.add_child(c)
 		add_child(a)
-	# Outer walls (physics layer 3 = world)
+
+func _ready() -> void:
+	# Outer walls and furniture (physics layer 3 = world)
 	var walls := StaticBody2D.new()
 	walls.name = "Walls"
 	walls.collision_layer = 4
 	walls.collision_mask = 0
-	for rect in [Rect2(0, 0, 1200, WALL_TOP), Rect2(0, 700, 1200, 40), Rect2(-20, 0, 44, 720), Rect2(1176, 0, 44, 720)]:
+	for rect in [Rect2(0, 0, 1200, wall_top), Rect2(0, 700, 1200, 40), Rect2(-20, 0, 44, 720), Rect2(1176, 0, 44, 720)] + obstacles:
 		var c := CollisionShape2D.new()
 		var r := RectangleShape2D.new()
 		r.size = rect.size
@@ -36,15 +40,14 @@ func _init() -> void:
 		c.position = rect.position + rect.size / 2
 		walls.add_child(c)
 	add_child(walls)
-
-func _ready() -> void:
+	$TopBox.position.y = wall_top + 20
 	var bg := Sprite2D.new()
 	bg.texture = background
 	bg.centered = false
 	bg.z_index = -10
 	add_child(bg)
 	# Show a glowing doorway only where this room actually has a door
-	for spec in [[Globals.N, Rect2(565, 84, 70, 48)], [Globals.S, Rect2(565, 696, 70, 12)], [Globals.W, Rect2(12, 345, 12, 70)], [Globals.E, Rect2(1176, 345, 12, 70)]]:
+	for spec in [[Globals.N, Rect2(565, wall_top - 48, 70, 48)], [Globals.S, Rect2(565, 696, 70, 12)], [Globals.W, Rect2(12, 345, 12, 70)], [Globals.E, Rect2(1176, 345, 12, 70)]]:
 		if (value & spec[0]) == 0:
 			continue
 		var door := ColorRect.new()
