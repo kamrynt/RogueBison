@@ -3,7 +3,7 @@ extends Node
 signal change_rooms(dir)
 signal hoverItem(item)
 signal player_died
-signal boss_defeated
+signal boss_defeated(boss)
 signal room_status(text)
 
 # === RUN STATE (survives scene reloads between stages) ===
@@ -11,15 +11,20 @@ const STAGES := [
 	{"folder": "Stage1", "title": "Campus Classrooms", "boss": "pirate"},
 	{"folder": "Stage2", "title": "Blackburn Cafeteria", "boss": "bear"},
 	{"folder": "Stage3", "title": "Founders Library", "boss": "eagle"},
+	{"folder": "Stage4", "title": "Esports Lounge", "boss": "hornet"},
 ]
 var stage := 1
 var run_time := 0.0
 var carry_health := -1.0
+var spared := 0
+var finished := 0
 
 func reset_run() -> void:
 	stage = 1
 	run_time = 0.0
 	carry_health = -1.0
+	spared = 0
+	finished = 0
 
 func current_stage() -> Dictionary:
 	return STAGES[clamp(stage, 1, STAGES.size()) - 1]

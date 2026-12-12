@@ -38,6 +38,7 @@ const STAGE_ROOMS := {
 	"Stage1": {"normal": ["Normal_01", "Normal_02", "Normal_03"], "boss": "BossRoom", "reward": "RewardRoom"},
 	"Stage2": {"normal": ["Normal_01", "Normal_02", "Normal_03"], "boss": "Normal_02", "reward": "Normal_03"},
 	"Stage3": {"normal": ["Normal_01", "Normal_02"], "boss": "Normal_01", "reward": "Normal_02"},
+	"Stage4": {"normal": ["Normal_01", "Normal_02", "Normal_03"], "boss": "BossRoom", "reward": "Normal_03"},
 }
 # Distance between rooms in world space (rooms are 1200x720 screens)
 const ROOM_SPACING := Vector2(2400, 1600)

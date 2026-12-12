@@ -31,6 +31,9 @@ func apply_damage(amount: float) -> void:
 	invuln = invulnerable_time
 	healthNode.handleDamage(amount)
 	Sfx.play("hurt")
+	var game = get_tree().current_scene
+	if game and game.has_method("shake"):
+		game.shake(7.0)
 	var sprite := get_node_or_null("AnimatedSprite2D")
 	if sprite:
 		var t := create_tween()

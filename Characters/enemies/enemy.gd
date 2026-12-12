@@ -65,6 +65,8 @@ func _physics_process(delta: float) -> void:
 				boss_charge(to_player)
 			elif boss_style == "ring":
 				shoot_ring()
+			elif boss_style == "hornet":
+				hornet_attack(to_player)
 			else:
 				shoot_spread(to_player)
 	else:
@@ -131,6 +133,23 @@ func boss_charge(direction: Vector2) -> void:
 	for i in (5 if enraged else 3):
 		_fire(direction.rotated(randf_range(-0.5, 0.5)))
 
+var hornet_turn := 0
+func hornet_attack(direction: Vector2) -> void:
+	# Yellow Hornet: alternates a stinger burst with a dive, faster when hurt
+	hornet_turn += 1
+	if hornet_turn % 3 == 0:
+		boss_charge(direction)
+		return
+	can_attack = false
+	var enraged := health < max_health * 0.5
+	attack_timer.start(attack_cooldown * (0.6 if enraged else 1.0))
+	for i in (5 if enraged else 3):
+		if not is_inside_tree() or health <= 0:
+			return
+		var to_p = (player.global_position - $CollisionShape2D.global_position).normalized() if is_instance_valid(player) else direction
+		_fire(to_p)
+		await get_tree().create_timer(0.12).timeout
+
 func shoot_ring() -> void:
 	# Eagle: rings of feathers, denser below half health
 	can_attack = false
@@ -149,6 +168,7 @@ func apply_damage(amount: float) -> void:
 		return
 	health -= amount
 	Sfx.play("hit")
+	_spark()
 	if sprite:
 		var t := create_tween()
 		t.tween_property(sprite, "modulate", Color(3, 3, 3), 0.05)
@@ -157,10 +177,33 @@ func apply_damage(amount: float) -> void:
 		_die()
 
 func _die() -> void:
-	Sfx.play("boss_die" if is_boss else "enemy_die")
-	died.emit(self)
 	if is_boss:
-		Globals.boss_defeated.emit()
+		# Bosses kneel and wait for Peri's choice (see game_scene: finish off or spare)
+		set_physics_process(false)
+		attack_timer.stop()
+		$CollisionShape2D.set_deferred("disabled", true)
+		if sprite:
+			sprite.modulate = Color(0.6, 0.6, 0.7)
+			if sprite is AnimatedSprite2D:
+				sprite.speed_scale = 0.3
+		Sfx.play("hit")
+		Globals.boss_defeated.emit(self)
+		return
+	_vanish("enemy_die")
+
+func finish_off() -> void:
+	_vanish("boss_die")
+
+func spare() -> void:
+	died.emit(self)
+	var t := create_tween()
+	t.tween_property(self, "position", position + Vector2(0, -80), 0.8)
+	t.parallel().tween_property(self, "modulate:a", 0.0, 0.8)
+	t.tween_callback(queue_free)
+
+func _vanish(sound: String) -> void:
+	Sfx.play(sound)
+	died.emit(self)
 	set_physics_process(false)
 	$CollisionShape2D.set_deferred("disabled", true)
 	var t := create_tween()
@@ -171,3 +214,22 @@ func _die() -> void:
 func _on_wander_timer_timeout() -> void:
 	if player and is_instance_valid(player) and global_position.distance_to(player.global_position) > vision_range:
 		set_random_direction()
+
+
+func _spark() -> void:
+	var p := CPUParticles2D.new()
+	p.one_shot = true
+	p.emitting = true
+	p.amount = 10
+	p.lifetime = 0.35
+	p.explosiveness = 1.0
+	p.spread = 180.0
+	p.initial_velocity_min = 80.0
+	p.initial_velocity_max = 180.0
+	p.gravity = Vector2.ZERO
+	p.scale_amount_min = 2.0
+	p.scale_amount_max = 4.0
+	p.color = Color(1, 0.85, 0.3)
+	p.position = $CollisionShape2D.position
+	add_child(p)
+	get_tree().create_timer(0.6).timeout.connect(p.queue_free)

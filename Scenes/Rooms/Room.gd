@@ -25,6 +25,9 @@ const BOSSES := {
 	"eagle": {"name": "The NC Central Eagle", "sheet": preload("res://assets/boss/eagle_fly.png"),
 		"frame": Vector2(202, 182), "frames": 8, "fps": 10, "scale": 0.8, "style": "ring",
 		"health": 1300.0, "speed": 110.0, "cooldown": 1.6, "faces_left": false},
+	"hornet": {"name": "The Yellow Hornet", "sheet": preload("res://assets/boss/yellow_hornet_fly.png"),
+		"frame": Vector2(194, 217), "frames": 16, "fps": 20, "scale": 0.7, "style": "hornet",
+		"health": 1500.0, "speed": 130.0, "cooldown": 1.1, "faces_left": true},
 }
 # Playable area inside a room, in room-local pixels
 const SPAWN_AREA := Rect2(160, 220, 880, 380)
@@ -147,13 +150,15 @@ func _process(delta: float) -> void:
 	if active and not cleared and aliveMonsters() == 0:
 		cleared = true
 		monsters.clear()
-		Sfx.play("clear")
-		Globals.room_status.emit("Room clear! Walk to a door and press E")
+		if kind != "boss":
+			Sfx.play("clear")
+			Globals.room_status.emit("Room clear! Walk to a door and press E")
 	if entered and cleared and Input.is_action_pressed("interact"):
 		entered = false
 		Globals.change_rooms.emit(lastDir)
 
 var active := false
+var visited := false
 
 func setInactive():
 	active = false
@@ -163,6 +168,7 @@ func setInactive():
 
 func setActive(target):
 	active = true
+	visited = true
 	if not cleared:
 		spawnMonsters(target)
 		if kind == "normal":
