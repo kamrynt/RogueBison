@@ -40,8 +40,8 @@ func _ready() -> void:
 	Music.play_game()
 	_show_overlay("ROGUE BISON",
 		"Peri's first day at Howard just got weird. Rival mascots stole the trophy.\n\n"
-		+ "WASD  move      ARROW KEYS  shoot      B  summon your Bison\n"
-		+ "ENTER  go through a door (clear the room first)      ESC  pause\n\n"
+		+ "WASD  move      ARROW KEYS  shoot      Q  summon your Bison\n"
+		+ "E  use a door or pick up an item (clear the room first)      ESC  pause\n\n"
 		+ "Find and defeat the boss to win.",
 		[["Start", _close_overlay]])
 	

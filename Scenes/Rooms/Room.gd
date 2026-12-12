@@ -124,8 +124,8 @@ func _process(delta: float) -> void:
 		cleared = true
 		monsters.clear()
 		Sfx.play("clear")
-		Globals.room_status.emit("Room clear! Walk to a door and press Enter")
-	if entered and cleared and Input.is_action_pressed("ui_accept"):
+		Globals.room_status.emit("Room clear! Walk to a door and press E")
+	if entered and cleared and Input.is_action_pressed("interact"):
 		entered = false
 		Globals.change_rooms.emit(lastDir)
 
@@ -144,7 +144,7 @@ func setActive(target):
 		if kind == "normal":
 			Globals.room_status.emit("Clear the room to unlock the doors")
 	elif kind != "boss":
-		Globals.room_status.emit("Walk to a door and press Enter")
+		Globals.room_status.emit("Walk to a door and press E")
 	var cam = get_node("Camera2D")
 	cam.enabled = true
 	cam.make_current()

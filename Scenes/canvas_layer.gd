@@ -56,7 +56,7 @@ func _ready() -> void:
 	item_label.position = Vector2(16, 60)
 	add_child(item_label)
 
-	var hint := _label("WASD move   ARROWS shoot   B Bison   ENTER door   ESC pause", 16)
+	var hint := _label("WASD move   ARROWS shoot   Q Bison   E door/item   ESC pause", 16)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.position = Vector2(0, 690)
 	hint.size = Vector2(1200, 24)
@@ -107,4 +107,4 @@ func _process(_delta: float) -> void:
 		boss_bar.value = boss.health
 
 func _on_hover_item(item) -> void:
-	item_label.text = "" if item == null else "Press ENTER to pick up: %s" % item.itemName
+	item_label.text = "" if item == null else "Press E to pick up: %s" % item.itemName

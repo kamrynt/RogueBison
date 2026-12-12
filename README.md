@@ -140,8 +140,8 @@ Distributed under the MIT License. See `LICENSE` for more information.
 
 ## **How to Play**
 - **WASD**: move   **Arrow keys**: shoot (combine for diagonals)
-- **B** (or Ctrl+B): summon your Bison companion (Heal or Attack, 10 s cooldown)
-- **Enter**: go through a door or pick up an item   **Esc**: pause
+- **Q** (or Ctrl+B): summon your Bison companion (Heal or Attack, 10 s cooldown)
+- **E** (or Enter): go through a door or pick up an item   **Esc**: pause
 
 Each run builds a new campus map. Clear each room to unlock its doors, grab the Rapid-Fire Pencils if you find them, and take down the Hampton Pirate in the boss room to win.
 
