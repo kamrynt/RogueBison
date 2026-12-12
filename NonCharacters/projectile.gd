@@ -1,25 +1,26 @@
 extends Area2D
+## Enemy projectile.
 
-@export var speed := 300.0
+@export var speed := 260.0
 @export var direction: Vector2 = Vector2.ZERO
 @export var damage := 10.0
 @export var shooter_type := "enemy"  # or "player"
 
 func _ready() -> void:
-	connect("body_entered", Callable(self, "_on_body_entered"))  # ✅ connect signal
-	await get_tree().create_timer(5).timeout
-	queue_free()
+	collision_layer = 0
+	collision_mask = (1 | 4) if shooter_type == "enemy" else (2 | 4)
+	if not body_entered.is_connected(_on_body_entered):
+		body_entered.connect(_on_body_entered)
+	get_tree().create_timer(4.0).timeout.connect(queue_free)
 
 func _physics_process(delta: float) -> void:
 	position += direction.normalized() * speed * delta
 
 func _on_body_entered(body: Node) -> void:
-	if shooter_type == "enemy" and body.is_in_group("player"):
+	var target_group := "player" if shooter_type == "enemy" else "enemies"
+	if body.is_in_group(target_group):
 		if body.has_method("apply_damage"):
 			body.apply_damage(damage)
 		queue_free()
-
-	elif shooter_type == "player" and body.is_in_group("enemies"):
-		if body.has_method("apply_damage"):
-			body.apply_damage(damage)
+	elif body is TileMapLayer or body is StaticBody2D:
 		queue_free()

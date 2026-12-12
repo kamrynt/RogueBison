@@ -1,7 +1,7 @@
 [gd_scene load_steps=5 format=3 uid="uid://b8nndkqn1u2o7"]
 
 [ext_resource type="Script" path="res://NonCharacters/ProjectileBase.gd" id="1_yf2jj"]
-[ext_resource type="Texture2D" uid="uid://cv1qjw666twjo" path="res://assets/ball.png" id="2_3cqpl"]
+[ext_resource type="Texture2D" path="res://assets/fx/orb.png" id="2_3cqpl"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_fwm30"]
 
@@ -14,7 +14,7 @@ script = ExtResource("1_yf2jj")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 position = Vector2(0, -0.280924)
-scale = Vector2(0.0461216, 0.0472543)
+scale = Vector2(1.4, 1.4)
 texture = ExtResource("2_3cqpl")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]

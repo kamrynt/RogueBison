@@ -2,7 +2,7 @@ extends StateMachine
 class_name HealthComponent
 
 signal health_signal(state)
-@export var MAX_HEALTH: float = 300.0
+@export var MAX_HEALTH: float = 100.0
 var health: float
 
 # Called when the node enters the scene tree for the first time.

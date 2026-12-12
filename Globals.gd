@@ -2,9 +2,13 @@ extends Node
 
 signal change_rooms(dir)
 signal hoverItem(item)
+signal player_died
+signal boss_defeated
+signal room_status(text)
 
 func _init() -> void:
-	seed("Howard Bison Madness".hash())
+	# New layout every run (was a fixed seed, so every run had the same map)
+	randomize()
 
 
 const N = 1

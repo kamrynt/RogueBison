@@ -27,13 +27,23 @@ func _ready() -> void:
 	else:
 		print("No current scene found.")
 
+	Globals.room_status.emit("Find the boss room. WASD to move, arrow keys to shoot")
 	mapGenerator.spawnRoom.setActive(%Character)
 
 	Globals.change_rooms.connect(Callable(self, "handleRoomChange"))
-	wave_timer.timeout.connect(Callable(self, "_on_WaveTimer_timeout"))
-
-	_on_WaveTimer_timeout()  # Start the first wave immediately
+	# Enemies now spawn per room (see Room.gd) instead of on a global wave timer
+	wave_timer.stop()
 	companion_ui.mode_selected.connect(_on_companion_mode_selected)
+
+	Globals.player_died.connect(_on_player_died)
+	Globals.boss_defeated.connect(_on_boss_defeated)
+	Music.play_game()
+	_show_overlay("ROGUE BISON",
+		"Peri's first day at Howard just got weird. Rival mascots stole the trophy.\n\n"
+		+ "WASD  move      ARROW KEYS  shoot      B  summon your Bison\n"
+		+ "ENTER  go through a door (clear the room first)      ESC  pause\n\n"
+		+ "Find and defeat the boss to win.",
+		[["Start", _close_overlay]])
 	
 	
 func handleRoomChange(dir):
@@ -45,10 +55,10 @@ func handleRoomChange(dir):
 	if adjRoom is Room:
 		mapGenerator.currentRoom.setInactive()
 		mapGenerator.currentRoom = adjRoom
-		adjRoom.setActive(%Character)
-
+		# Move the player first so enemies don't spawn on top of them
 		var pos = adjRoom.getDirCoords(Globals.OPPOSITE[dir])
 		%Character.global_position = pos
+		adjRoom.setActive(%Character)
 		print(adjRoom)
 		
 	if companion_instance and is_instance_valid(companion_instance):
@@ -60,9 +70,15 @@ func handleRoomChange(dir):
 
 func _process(delta: float) -> void:
 	roomChangeTimer -= delta
+	if Input.is_action_just_pressed("ui_cancel") and overlay == null:
+		_show_overlay("PAUSED", "", [["Resume", _close_overlay], ["Restart", _restart], ["Main menu", _to_menu]])
 	
+	summon_cooldown -= delta
 	if Input.is_action_just_pressed("summon_companion"):
-		companion_ui.toggle_panel()
+		if summon_cooldown > 0.0 or (companion_instance and is_instance_valid(companion_instance)):
+			Globals.room_status.emit("Your Bison is resting (%ds)" % ceil(max(summon_cooldown, 1)))
+		else:
+			companion_ui.toggle_panel()
 
 
 func _on_WaveTimer_timeout() -> void:
@@ -89,9 +105,14 @@ func _on_WaveTimer_timeout() -> void:
 	current_wave += 1
 	wave_timer.wait_time = 30
 	wave_timer.start()
+var summon_cooldown := 0.0
+const SUMMON_COOLDOWN := 10.0
+
 func _on_companion_mode_selected(mode: String):
-	if companion_instance:
+	if companion_instance and is_instance_valid(companion_instance):
 		return
+	summon_cooldown = SUMMON_COOLDOWN
+	Sfx.play("summon")
 
 	companion_instance = companion_scene.instantiate()
 	companion_instance.player = player.get_path()
@@ -109,3 +130,106 @@ func _on_companion_mode_selected(mode: String):
 			healer.set_process(true)
 	add_child(companion_instance)
 	
+
+
+# === OVERLAYS (intro, pause, game over, victory) ===
+const FONT := preload("res://assets/fonts/PixelifySans-Bold.ttf")
+const NAVY := Color(0, 0.227, 0.388)
+const RED := Color(0.898, 0.098, 0.216)
+var overlay: CanvasLayer = null
+var _run_time := 0.0
+
+func _physics_process(delta: float) -> void:
+	_run_time += delta
+
+func _show_overlay(title: String, body: String, buttons: Array) -> void:
+	_close_overlay()
+	get_tree().paused = true
+	overlay = CanvasLayer.new()
+	overlay.layer = 50
+	overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0.08, 0.16, 0.85)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(bg)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(1000, 0)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 18)
+	center.add_child(box)
+	var t := Label.new()
+	t.text = title
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_override("font", FONT)
+	t.add_theme_font_size_override("font_size", 64)
+	t.add_theme_color_override("font_color", RED)
+	t.add_theme_color_override("font_outline_color", Color.WHITE)
+	t.add_theme_constant_override("outline_size", 10)
+	box.add_child(t)
+	if body != "":
+		var b := Label.new()
+		b.text = body
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.add_theme_font_override("font", FONT)
+		b.add_theme_font_size_override("font_size", 22)
+		box.add_child(b)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 24)
+	box.add_child(row)
+	var first: Button = null
+	for spec in buttons:
+		var btn := Button.new()
+		btn.text = "  %s  " % spec[0]
+		btn.add_theme_font_override("font", FONT)
+		btn.add_theme_font_size_override("font_size", 28)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = NAVY
+		sb.set_corner_radius_all(6)
+		sb.set_content_margin_all(10)
+		var sbh := sb.duplicate()
+		sbh.bg_color = RED
+		btn.add_theme_stylebox_override("normal", sb)
+		btn.add_theme_stylebox_override("hover", sbh)
+		btn.add_theme_stylebox_override("focus", sbh)
+		btn.add_theme_stylebox_override("pressed", sbh)
+		btn.pressed.connect(spec[1])
+		row.add_child(btn)
+		if first == null:
+			first = btn
+	add_child(overlay)
+	if first:
+		first.call_deferred("grab_focus")
+
+func _close_overlay() -> void:
+	if overlay and is_instance_valid(overlay):
+		overlay.queue_free()
+	overlay = null
+	get_tree().paused = false
+
+func _restart() -> void:
+	_close_overlay()
+	get_tree().reload_current_scene()
+
+func _to_menu() -> void:
+	_close_overlay()
+	Music.play_menu()
+	get_tree().change_scene_to_file("res://Scenes/MenuScene.tscn")
+
+func _on_player_died() -> void:
+	Sfx.play("game_over")
+	await get_tree().create_timer(0.6).timeout
+	_show_overlay("KNOCKED OUT", "The mascots win this round. Peri will be back.",
+		[["Try again", _restart], ["Main menu", _to_menu]])
+
+func _on_boss_defeated() -> void:
+	await get_tree().create_timer(1.2).timeout
+	Sfx.play("victory")
+	var mins := int(_run_time) / 60
+	var secs := int(_run_time) % 60
+	_show_overlay("VICTORY!", "The Hampton Pirate is down and the trophy is coming home.\nRun time: %d:%02d\n\nThat's The Real HU." % [mins, secs],
+		[["Play again", _restart], ["Main menu", _to_menu]])

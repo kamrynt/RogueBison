@@ -1,68 +1,126 @@
 extends CharacterBody2D
 
-@export var speed := 50.0
-@export var chase_speed := 200.0
-@export var vision_range := 200.0
-@export var attack_cooldown := 1.5
-@export var projectile_speed := 400.0
+signal died(enemy)
 
-#var velocity: Vector2 = Vector2.ZERO
+@export var speed := 50.0
+@export var chase_speed := 140.0
+@export var vision_range := 320.0
+@export var attack_cooldown := 1.6
+@export var projectile_speed := 260.0
+@export var max_health := 60.0
+@export var contact_damage := 10.0
+@export var is_boss := false
+
+var health: float
 var player: Node2D
-var can_attack := true
+var can_attack := false
 
 @onready var projectile_scene := preload("res://NonCharacters/projectile.tscn")
 @onready var attack_timer := Timer.new()
+var sprite: Node2D
 
 func _ready() -> void:
-	randomize()
+	sprite = get_node_or_null("Sprite2D")
+	health = max_health
 	set_random_direction()
-	player = get_tree().get_root().get_node("Main2D/Character")  # Update this path if needed
+	player = get_tree().get_root().get_node_or_null("Main2D/Character")
 	add_to_group("enemies")
 
-	# Setup the attack cooldown timer
 	attack_timer.wait_time = attack_cooldown
 	attack_timer.one_shot = true
-	attack_timer.timeout.connect(Callable(self, "_on_attack_timer_timeout"))
+	attack_timer.timeout.connect(_on_attack_timer_timeout)
 	add_child(attack_timer)
+	# Short grace period after spawning so the player isn't hit instantly
+	attack_timer.start(randf_range(0.8, 1.6))
+
+	# Fade in
+	modulate.a = 0.0
+	create_tween().tween_property(self, "modulate:a", 1.0, 0.4)
 
 func _physics_process(delta: float) -> void:
-	if player and is_instance_valid(player):
-		var distance = global_position.distance_to(player.global_position)
+	if not (player and is_instance_valid(player)):
+		return
+	var distance = global_position.distance_to(player.global_position)
 
-		if distance <= vision_range:
-			# ✅ Chase the player
-			var direction_to_player = (player.global_position - global_position).normalized()
-			velocity = direction_to_player * chase_speed
+	if distance <= vision_range or is_boss:
+		var to_player = (player.global_position - $CollisionShape2D.global_position).normalized()
+		# Keep a little distance instead of standing on top of the player
+		var keep_away := 70.0 if not is_boss else 140.0
+		velocity = to_player * chase_speed if distance > keep_away else -to_player * speed
+		if can_attack:
+			if is_boss:
+				shoot_spread(to_player)
+			else:
+				shoot_projectile(to_player)
+	else:
+		velocity = velocity.normalized() * speed
 
-			# ✅ Only shoot if chasing and not on cooldown
-			if can_attack and velocity.length() > 0.1:
-				shoot_projectile(direction_to_player)
-		else:
-			# ✅ Wander if player is not in range
-			velocity = velocity.normalized() * speed
+	if sprite is AnimatedSprite2D and abs(velocity.x) > 1.0:
+		sprite.flip_h = velocity.x > 0  # pirate art faces left
 
-		# ✅ Move and bounce if hit wall
-		var collision = move_and_collide(velocity * delta)
-		if collision and distance > vision_range:
+	var collision = move_and_collide(velocity * delta)
+	if collision:
+		var other = collision.get_collider()
+		if other and other.is_in_group("player") and other.has_method("apply_damage"):
+			other.apply_damage(contact_damage)
+		elif distance > vision_range:
 			set_random_direction()
 
 func set_random_direction() -> void:
 	var angle = randf_range(0, TAU)
-	velocity = Vector2(cos(angle), sin(angle)).normalized()
+	velocity = Vector2(cos(angle), sin(angle))
 
-func shoot_projectile(direction: Vector2) -> void:
-	can_attack = false
-	attack_timer.start()
-
+func _fire(direction: Vector2) -> void:
 	var bullet = projectile_scene.instantiate()
-	bullet.global_position = global_position
+	bullet.global_position = $CollisionShape2D.global_position - Vector2(17, 17)
 	bullet.direction = direction
 	bullet.speed = projectile_speed
 	bullet.shooter_type = "enemy"
 	get_parent().add_child(bullet)
 
+func shoot_projectile(direction: Vector2) -> void:
+	can_attack = false
+	attack_timer.start(attack_cooldown)
+	_fire(direction)
+
+func shoot_spread(direction: Vector2) -> void:
+	can_attack = false
+	# Phase 2 below half health: faster, wider volleys
+	var enraged := health < max_health * 0.5
+	attack_timer.start(attack_cooldown * (0.6 if enraged else 1.0))
+	var count := 7 if enraged else 5
+	var spread := 0.9 if enraged else 0.6
+	for i in count:
+		var t := float(i) / float(count - 1) - 0.5
+		_fire(direction.rotated(t * spread))
+
 func _on_attack_timer_timeout() -> void:
 	can_attack = true
-	
+
 func apply_damage(amount: float) -> void:
-	queue_free()
+	if health <= 0:
+		return
+	health -= amount
+	Sfx.play("hit")
+	if sprite:
+		var t := create_tween()
+		t.tween_property(sprite, "modulate", Color(3, 3, 3), 0.05)
+		t.tween_property(sprite, "modulate", Color.WHITE, 0.1)
+	if health <= 0:
+		_die()
+
+func _die() -> void:
+	Sfx.play("boss_die" if is_boss else "enemy_die")
+	died.emit(self)
+	if is_boss:
+		Globals.boss_defeated.emit()
+	set_physics_process(false)
+	$CollisionShape2D.set_deferred("disabled", true)
+	var t := create_tween()
+	t.tween_property(self, "scale", scale * 1.4, 0.15)
+	t.parallel().tween_property(self, "modulate:a", 0.0, 0.15)
+	t.tween_callback(queue_free)
+
+func _on_wander_timer_timeout() -> void:
+	if player and is_instance_valid(player) and global_position.distance_to(player.global_position) > vision_range:
+		set_random_direction()
