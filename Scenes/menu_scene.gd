@@ -13,6 +13,7 @@ func _ready() -> void:
 	$Menu/NewGameBtn.grab_focus()
 
 func _on_new_game_btn_pressed() -> void:
+	Globals.reset_run()
 	get_tree().change_scene_to_file("res://Scenes/StorybookIntro.tscn")
 
 func _on_continue_btn_pressed() -> void:

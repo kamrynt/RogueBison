@@ -143,7 +143,7 @@ Distributed under the MIT License. See `LICENSE` for more information.
 - **Q** (or Ctrl+B): summon your Bison companion (Heal or Attack, 10 s cooldown)
 - **E** (or Enter): go through a door or pick up an item   **Esc**: pause
 
-Each run builds a new campus map. Clear each room to unlock its doors, grab the Rapid-Fire Pencils if you find them, and take down the Hampton Pirate in the boss room to win.
+A run has three stages, each with a freshly generated map: the campus classrooms (boss: the Hampton Pirate), Blackburn Cafeteria (the Morgan State Bear) and Founders Library (the NC Central Eagle). Clear each room to unlock its doors, grab the Rapid-Fire Pencils if you find them, and beat all three mascots to bring the MEAC trophy home.
 
 ---
 

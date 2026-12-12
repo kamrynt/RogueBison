@@ -6,6 +6,24 @@ signal player_died
 signal boss_defeated
 signal room_status(text)
 
+# === RUN STATE (survives scene reloads between stages) ===
+const STAGES := [
+	{"folder": "Stage1", "title": "Campus Classrooms", "boss": "pirate"},
+	{"folder": "Stage2", "title": "Blackburn Cafeteria", "boss": "bear"},
+	{"folder": "Stage3", "title": "Founders Library", "boss": "eagle"},
+]
+var stage := 1
+var run_time := 0.0
+var carry_health := -1.0
+
+func reset_run() -> void:
+	stage = 1
+	run_time = 0.0
+	carry_health = -1.0
+
+func current_stage() -> Dictionary:
+	return STAGES[clamp(stage, 1, STAGES.size()) - 1]
+
 func _init() -> void:
 	# New layout every run (was a fixed seed, so every run had the same map)
 	randomize()

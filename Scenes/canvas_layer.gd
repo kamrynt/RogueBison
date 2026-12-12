@@ -103,6 +103,7 @@ func _process(_delta: float) -> void:
 	boss_bar.visible = boss != null
 	boss_name.visible = boss != null
 	if boss:
+		boss_name.text = boss.boss_name.to_upper()
 		boss_bar.max_value = boss.max_health
 		boss_bar.value = boss.health
 

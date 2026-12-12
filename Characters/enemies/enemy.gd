@@ -10,6 +10,11 @@ signal died(enemy)
 @export var max_health := 60.0
 @export var contact_damage := 10.0
 @export var is_boss := false
+@export var boss_style := "spread"  # "spread" (pirate), "charge" (bear), "ring" (eagle)
+@export var boss_name := "Boss"
+@export var faces_left := true
+var charge_time := 0.0
+var charge_dir := Vector2.ZERO
 
 var health: float
 var player: Node2D
@@ -47,18 +52,33 @@ func _physics_process(delta: float) -> void:
 		# Keep a little distance instead of standing on top of the player
 		var keep_away := 70.0 if not is_boss else 140.0
 		velocity = to_player * chase_speed if distance > keep_away else -to_player * speed
+		if charge_time > 0.0:
+			charge_time -= delta
+			velocity = charge_dir * 520.0
+		elif is_boss and boss_style == "ring":
+			# Circle the player instead of walking straight at them
+			velocity = to_player.orthogonal() * chase_speed + to_player * (chase_speed * 0.5 if distance > 260 else -chase_speed * 0.5)
 		if can_attack:
-			if is_boss:
-				shoot_spread(to_player)
-			else:
+			if not is_boss:
 				shoot_projectile(to_player)
+			elif boss_style == "charge":
+				boss_charge(to_player)
+			elif boss_style == "ring":
+				shoot_ring()
+			else:
+				shoot_spread(to_player)
 	else:
 		velocity = velocity.normalized() * speed
 
 	if sprite is AnimatedSprite2D and abs(velocity.x) > 1.0:
-		sprite.flip_h = velocity.x > 0  # pirate art faces left
+		sprite.flip_h = (velocity.x > 0) == faces_left
 
 	var collision = move_and_collide(velocity * delta)
+	# Stay inside the room (some rooms have no wall collision)
+	var room = get_parent()
+	if room is Node2D:
+		var area := Rect2(room.global_position + Vector2(70, 140), Vector2(1020, 480))
+		global_position = global_position.clamp(area.position, area.end)
 	if collision:
 		var other = collision.get_collider()
 		if other and other.is_in_group("player") and other.has_method("apply_damage"):
@@ -93,6 +113,33 @@ func shoot_spread(direction: Vector2) -> void:
 	for i in count:
 		var t := float(i) / float(count - 1) - 0.5
 		_fire(direction.rotated(t * spread))
+
+func boss_charge(direction: Vector2) -> void:
+	# Bear: wind up, then charge across the room, then a short shot burst
+	can_attack = false
+	var enraged := health < max_health * 0.5
+	attack_timer.start(attack_cooldown * (0.65 if enraged else 1.0))
+	if sprite:
+		var t := create_tween()
+		t.tween_property(sprite, "modulate", Color(1.6, 0.6, 0.6), 0.25)
+		t.tween_property(sprite, "modulate", Color.WHITE, 0.1)
+	await get_tree().create_timer(0.35).timeout
+	if not is_inside_tree() or health <= 0:
+		return
+	charge_dir = direction
+	charge_time = 0.7
+	for i in (5 if enraged else 3):
+		_fire(direction.rotated(randf_range(-0.5, 0.5)))
+
+func shoot_ring() -> void:
+	# Eagle: rings of feathers, denser below half health
+	can_attack = false
+	var enraged := health < max_health * 0.5
+	attack_timer.start(attack_cooldown * (0.7 if enraged else 1.0))
+	var count := 16 if enraged else 10
+	var offset := randf() * TAU
+	for i in count:
+		_fire(Vector2.from_angle(offset + TAU * i / count))
 
 func _on_attack_timer_timeout() -> void:
 	can_attack = true

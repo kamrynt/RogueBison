@@ -34,20 +34,25 @@ func getAdjacentRoom(dir):
 	
 # generate and return node that contains the map of the entire stage
 # takes in path to stage folder to generate maps out of
+const STAGE_ROOMS := {
+	"Stage1": {"normal": ["Normal_01", "Normal_02", "Normal_03"], "boss": "BossRoom", "reward": "RewardRoom"},
+	"Stage2": {"normal": ["Normal_01", "Normal_02", "Normal_03"], "boss": "Normal_02", "reward": "Normal_03"},
+	"Stage3": {"normal": ["Normal_01", "Normal_02"], "boss": "Normal_01", "reward": "Normal_02"},
+}
+# Distance between rooms in world space (rooms are 1200x720 screens)
+const ROOM_SPACING := Vector2(2400, 1600)
+
 func generate(stageName):
-	if stageName == "Stage1":
-		var path = "res://Scenes/Rooms/Stages/Stage1/"
-		normal_room_paths = [
-			path + "Normal_01.tscn",
-			path + "Normal_02.tscn",
-			path + "Normal_03.tscn"
-		]
-		boss_room_path = path + "BossRoom.tscn"
-		reward_room_path = path + "RewardRoom.tscn"
-	elif stageName == "Stage2":
-		pass
-	else:
-		print("stageName not set in StageManager.generate")
+	if not STAGE_ROOMS.has(stageName):
+		print("Unknown stage ", stageName, ", using Stage1")
+		stageName = "Stage1"
+	var cfg = STAGE_ROOMS[stageName]
+	var path = "res://Scenes/Rooms/Stages/%s/" % stageName
+	normal_room_paths = []
+	for n in cfg["normal"]:
+		normal_room_paths.append(path + n + ".tscn")
+	boss_room_path = path + cfg["boss"] + ".tscn"
+	reward_room_path = path + cfg["reward"] + ".tscn"
 	var succ = _generate(0)
 	var counter = 0
 	while !succ and counter < 100:
@@ -86,10 +91,7 @@ func buildScene():
 					room.kind = "spawn"
 					spawnRoom = room
 					currentRoom = room
-				var tileMap: TileMapLayer = room.get_node("FloorLayer")
-				
-				room.position.x *= tileMap.get_used_rect().size.x * 48
-				room.position.y *= tileMap.get_used_rect().size.y * 48
+				room.position *= ROOM_SPACING
 				root.add_child(room)
 
 	return root
