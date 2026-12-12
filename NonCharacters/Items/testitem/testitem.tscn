@@ -5,9 +5,9 @@
 [node name="Item" instance=ExtResource("1_b7v1o")]
 weaponType = 1
 itemType = 3
-itemName = "test item 123"
-cooldown = 0.01
-damage = 10.0
+itemName = "Rapid-Fire Pencils"
+cooldown = 0.12
+damage = 14.0
 projectilePath = "res://NonCharacters/Items/testitem/testitemProjectile.tscn"
 
 [node name="Area2D" parent="." index="2"]

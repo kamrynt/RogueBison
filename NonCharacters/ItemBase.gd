@@ -22,7 +22,7 @@ enum ItemTypes {ActiveSkill,PassiveSkill,Consumable,Weapon}
 var playerIsOnTop: bool = false
 
 func _process(delta: float) -> void:
-	if playerIsOnTop and Input.is_action_pressed("ui_accept"):
+	if playerIsOnTop and Input.is_action_pressed("interact"):
 		swapItems()
 
 

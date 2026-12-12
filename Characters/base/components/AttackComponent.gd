@@ -60,11 +60,12 @@ func shoot(direction):
 	var projectile = load(weapon.projectilePath)
 	var projectileInstance = projectile.instantiate()
 
-	cooldown_timer = weapon.cooldown
-	projectileInstance.damage = weapon.damage
+	cooldown_timer = max(weapon.cooldown, 0.08)
+	Sfx.play("shoot")
+	projectileInstance.damage = weapon.damage if weapon.damage > 0 else damage
 	projectileInstance.enabled = true
 	projectileInstance.dir = direction
-	projectileInstance.spawnPos = parent.global_position + Vector2.from_angle(direction - PI/2) * 30
+	projectileInstance.spawnPos = parent.global_position + Vector2.from_angle(direction) * 24
 	projectileInstance.spawnRot = direction
 
 	main.add_child.call_deferred(projectileInstance)

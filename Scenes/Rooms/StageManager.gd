@@ -72,6 +72,10 @@ func buildScene():
 					randRoom = reward_room_path
 				
 				var room: Room = load(randRoom).instantiate()
+				if bossRoomCoords == Vector2(x,y):
+					room.kind = "boss"
+				elif rewardRoomCoords == Vector2(x,y):
+					room.kind = "reward"
 					
 				room.coordinate = Vector2(x,y)
 				room.value = mazeGenerator.grid[y][x]
@@ -79,6 +83,7 @@ func buildScene():
 				var coord_key = str(x) + "," + str(y)
 				rooms[coord_key] = room
 				if room.position.length() == 0:
+					room.kind = "spawn"
 					spawnRoom = room
 					currentRoom = room
 				var tileMap: TileMapLayer = room.get_node("FloorLayer")
