@@ -135,3 +135,16 @@ Distributed under the MIT License. See `LICENSE` for more information.
 - Temi Anjorin  
 
 **Project Repository:** [https://github.com/kamrynt/rogue-bison](https://github.com/your-username/rogue-bison)  
+
+---
+
+## **Web Build (itch.io / browser)**
+The project uses the **Compatibility** renderer so it runs on WebGL 2 in the browser.
+
+1. Install Godot **4.3** and its export templates (Editor → Manage Export Templates).
+2. Project → Export → pick the **Web** preset → Export Project (writes to `build/web/`).
+   Or from a terminal: `godot --headless --export-release Web build/web/index.html`
+3. Zip the *contents* of `build/web/` (so `index.html` is at the top of the zip) and upload it to itch.io as an HTML game.
+
+Thread support is off in the preset, so the build works on itch.io without special server headers.
+Note: the web build's file system is case-sensitive, so `res://` paths must match folder names exactly (`Scenes/`, not `scenes/`).

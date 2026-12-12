@@ -1,7 +1,12 @@
 extends Control
 
+func _ready() -> void:
+	# Quitting does nothing in a browser tab, so hide Exit in web builds.
+	if OS.has_feature("web"):
+		$MarginContainer/ExitBtn.hide()
+
 func _on_new_game_btn_pressed() -> void:
-	get_tree().change_scene_to_file("res://scenes/GameScene.tscn")
+	get_tree().change_scene_to_file("res://Scenes/GameScene.tscn")
 
 
 
@@ -16,7 +21,7 @@ func _on_stats_btn_pressed() -> void:
 
 
 func _on_options_btn_pressed() -> void:
-	get_tree().change_scene_to_file("res://scenes/OptionsScene.tscn")
+	get_tree().change_scene_to_file("res://Scenes/OptionsScene.tscn")
 
 
 
