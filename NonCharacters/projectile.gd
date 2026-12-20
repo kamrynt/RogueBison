@@ -17,8 +17,9 @@ func _ready() -> void:
 			if spr:
 				spr.texture = FEATHER
 				spr.scale = Vector2(0.8, 0.8)
-			rotation = direction.angle()
+			rotation = direction.angle() + 0.65  # vane tip leads
 			speed = 300.0
+			damage = 6.0  # birds throw three at a time
 		"sting":
 			if spr: spr.modulate = Color(1, 0.9, 0.2)
 			speed = 380.0
@@ -29,6 +30,9 @@ func _ready() -> void:
 			speed = 200.0
 	collision_layer = 0
 	collision_mask = (1 | 4) if shooter_type == "enemy" else (2 | 4)
+	if kind == "feather":
+		collision_mask = 1  # feathers fly over desks
+		z_index = 6
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
 	get_tree().create_timer(4.0).timeout.connect(queue_free)

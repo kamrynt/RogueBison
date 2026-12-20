@@ -24,7 +24,7 @@ const BOSSES := {
 		"health": 1100.0, "speed": 80.0, "cooldown": 2.2, "faces_left": true},
 	"eagle": {"name": "The NC Central Eagle", "sheet": preload("res://assets/boss/eagle_fly.png"),
 		"frame": Vector2(202, 182), "frames": 8, "fps": 10, "scale": 0.8, "style": "ring",
-		"health": 1300.0, "speed": 110.0, "cooldown": 1.6, "faces_left": false},
+		"health": 1300.0, "speed": 110.0, "cooldown": 1.6, "faces_left": false, "flying": true, "projectile": "feather"},
 	"hornet": {"name": "The Yellow Hornet", "sheet": preload("res://assets/boss/yellow_hornet_fly.png"),
 		"frame": Vector2(194, 217), "frames": 16, "fps": 20, "scale": 0.7, "style": "hornet",
 		"health": 1500.0, "speed": 130.0, "cooldown": 1.1, "faces_left": true},
@@ -32,7 +32,7 @@ const BOSSES := {
 # Mascot minions for each stage (art reused from the boss sheets, drawn smaller)
 const MINIONS := {
 	"crow": {"sheet": preload("res://assets/boss/eagle_fly.png"), "frame": Vector2(202, 182), "frames": 8, "scale": 0.32,
-		"health": 40.0, "speed": 120.0, "projectile": "feather", "melee": false, "cooldown": 1.8, "faces_left": false},
+		"health": 40.0, "speed": 120.0, "projectile": "feather", "melee": false, "cooldown": 2.0, "faces_left": false, "flying": true},
 	"cub": {"sheet": preload("res://assets/boss/morgan_bear_run.png"), "frame": Vector2(215, 196), "frames": 12, "scale": 0.32,
 		"health": 55.0, "speed": 165.0, "projectile": "", "melee": true, "cooldown": 1.0, "faces_left": true},
 	"wasp": {"sheet": preload("res://assets/boss/yellow_hornet_fly.png"), "frame": Vector2(194, 217), "frames": 16, "scale": 0.24,
@@ -173,6 +173,7 @@ func _spawnEnemy(target: Node2D) -> Node2D:
 		e.projectile_kind = cfg["projectile"]
 		e.attack_cooldown = cfg["cooldown"]
 		e.faces_left = cfg["faces_left"]
+		e.flying = cfg.get("flying", false)
 	e.position = _spawnPoint(target) - global_position  # local: set before add_child
 	add_child(e)
 	monsters.append(e)
@@ -189,6 +190,9 @@ func _spawnBoss() -> void:
 	boss.chase_speed = cfg["speed"]
 	boss.attack_cooldown = cfg["cooldown"]
 	boss.contact_damage = 20.0
+	boss.flying = cfg.get("flying", false)
+	if cfg.has("projectile"):
+		boss.projectile_kind = cfg["projectile"]
 	boss.position = Vector2(560, 300)
 	# Swap the robot sprite for the mascot
 	var old = boss.get_node("Sprite2D")

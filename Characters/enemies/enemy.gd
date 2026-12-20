@@ -15,6 +15,8 @@ signal died(enemy)
 @export var boss_style := "spread"  # "spread" (pirate), "charge" (bear), "ring" (eagle)
 @export var boss_name := "Boss"
 @export var faces_left := true
+## Birds fly over desks and turn to face Peri (their sprite is drawn from above, beak up)
+@export var flying := false
 var charge_time := 0.0
 var charge_dir := Vector2.ZERO
 
@@ -32,6 +34,8 @@ func _ready() -> void:
 	set_random_direction()
 	player = get_tree().get_root().get_node_or_null("Main2D/Character")
 	add_to_group("enemies")
+	if flying:
+		collision_mask &= ~4  # fly over furniture; the room bounds still keep them inside
 
 	attack_timer.wait_time = attack_cooldown
 	attack_timer.one_shot = true
@@ -94,7 +98,9 @@ func _physics_process(delta: float) -> void:
 		else:
 			shoot_spread(to_player)
 
-	if sprite is AnimatedSprite2D and abs(velocity.x) > 1.0:
+	if flying and sprite:
+		sprite.rotation = lerp_angle(sprite.rotation, to_player.angle() + PI / 2, min(1.0, 10.0 * delta))
+	elif sprite is AnimatedSprite2D and abs(velocity.x) > 1.0:
 		sprite.flip_h = (velocity.x > 0) == faces_left
 	elif sprite is Sprite2D and abs(velocity.x) > 1.0:
 		sprite.flip_h = (velocity.x > 0) == faces_left
@@ -145,7 +151,16 @@ func _fire(direction: Vector2) -> void:
 func shoot_projectile(direction: Vector2) -> void:
 	can_attack = false
 	attack_timer.start(attack_cooldown)
-	_fire(direction)
+	if projectile_kind == "feather":
+		# Birds flick a fan of three feathers at Peri
+		if sprite:
+			var t := create_tween()
+			t.tween_property(sprite, "scale", sprite.scale * 1.15, 0.08)
+			t.tween_property(sprite, "scale", sprite.scale, 0.12)
+		for a in [-0.22, 0.0, 0.22]:
+			_fire(direction.rotated(a))
+	else:
+		_fire(direction)
 
 func shoot_spread(direction: Vector2) -> void:
 	can_attack = false
