@@ -41,6 +41,26 @@ func movement(delta):
 
 	parent.velocity = velocity
 	parent.move_and_slide()
+	_keep_on_floor()
+
+# Keep Peri on the room's floor so she can't walk up into the walls.
+# The door boxes sit on the edges, so every door is still reachable.
+func _keep_on_floor() -> void:
+	var gs = parent.get_tree().current_scene
+	if gs == null or not ("mapGenerator" in gs):
+		return
+	var room = gs.mapGenerator.currentRoom
+	if room == null or not is_instance_valid(room):
+		return
+	var top = room.get_node_or_null("TopBox")
+	var bottom = room.get_node_or_null("BottomBox")
+	var left = room.get_node_or_null("LeftBox")
+	var right = room.get_node_or_null("RightBox")
+	if not (top and bottom and left and right):
+		return
+	var lo := Vector2(left.global_position.x, top.global_position.y)
+	var hi := Vector2(right.global_position.x, bottom.global_position.y)
+	parent.global_position = parent.global_position.clamp(lo, hi)
 
 func _get_transition(delta):
 	return null

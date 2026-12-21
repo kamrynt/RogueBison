@@ -1,6 +1,6 @@
 extends Control
 
-const FONT := preload("res://assets/fonts/PixelifySans-Bold.ttf")
+const FONT := preload("res://assets/fonts/game_font.tres")
 var credits: Control = null
 
 func _ready() -> void:

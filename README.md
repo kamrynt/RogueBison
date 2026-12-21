@@ -143,9 +143,21 @@ Distributed under the MIT License. See `LICENSE` for more information.
 - **Q** (or Ctrl+B): summon your Bison companion (Heal or Attack, 10 s cooldown)
 - **E** (or Enter): go through a door or pick up an item   **Esc**: pause
 
-The Hampton Pirate stole the MEAC trophy. To reach him you first beat the other school bosses, one stage each, on freshly generated maps: the campus classrooms (the NC Central Eagle, with crows that throw feathers), Blackburn Cafeteria (the Morgan State Bear and its cubs), the Esports Lounge (the Yellow Hornet and its wasps), and finally Founders Library into Cramton Auditorium, where the Hampton Pirate fights alongside a bomb-throwing crew that keeps calling in reinforcements.
+Hampton crashes Bison 101 orientation and steals the MEAC trophy. Peri sets out to win it back across seven stages, each one a part of campus with its own rival boss (order set by the team's design doc and Kam):
 
-Clear each room to unlock its doors: green arrows mark open doors, red arrows mark locked ones, and barricades mark walls with no door. Reward rooms hold power-ups; walk up to one to see what it does and press E to take it. When a boss goes down you choose to finish them off or spare them, and your choices decide which of three endings you get.
+| Stage | Zone | Boss |
+| --- | --- | --- |
+| 1 | The Yard | The Howard Bison, who joins Peri as her companion once beaten (Q to call it) |
+| 2 | Founders Library | NC Central Eagle |
+| 3 | Campus Classrooms (desks block shots, so use them as cover) | Morgan State Bear |
+| 4 | Burr Arena | SC State Bulldog |
+| 5 | Blackburn Cafeteria | Delaware State Hornet |
+| 6 | Greene Stadium | Norfolk State Spartan |
+| 7 | Cramton Auditorium | The Hampton Pirate and his crew |
+
+Every boss fights in three phases, with a roar, a flash and a taunt at each phase change. Each hit on Peri costs half a heart or a full heart. Clear a room to unlock its doors (green arrows are open, red are locked). Reward rooms hold power-ups: walk up to one to see what it does, then press E. After each rival boss you choose to finish them off or spare them, and that choice decides which of three endings you get. If Peri is knocked out, **Retry stage** puts you back at the start of that stage, and the end screen shows your completion %, kills, rooms cleared and deaths.
+
+Testing shortcut for the web build: `index.html?stage=4&boss=1` starts on stage 4 with the boss in the first room.
 
 ---
 

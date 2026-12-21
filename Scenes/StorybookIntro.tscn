@@ -1,7 +1,7 @@
 [gd_scene load_steps=19 format=3 uid="uid://dmky80u0yr5wf"]
 
 [ext_resource type="Script" path="res://Scenes/storybook_intro.gd" id="1_ndhj7"]
-[ext_resource type="Texture2D" uid="uid://meuvlnyxdlas" path="res://assets/vecteezy_paper-mockup-watercolor-a4-paper-with-black-pencils-on-dark_50547297.JPG" id="1_x2qpt"]
+[ext_resource type="Texture2D" path="res://assets/ui/story_bg.png" id="1_x2qpt"]
 [ext_resource type="Texture2D" uid="uid://cnofnqe33mwwv" path="res://assets/Clock tower Background Removed.png" id="2_vr1o1"]
 [ext_resource type="Texture2D" uid="uid://bce1p3q44tdv3" path="res://assets/Family_Portrait-removebg-preview.png" id="3_e2ig4"]
 [ext_resource type="Shader" path="res://soft_edge_wobble.gdshader" id="3_lrbfb"]
@@ -43,7 +43,7 @@ script = ExtResource("1_ndhj7")
 [node name="Background" type="TextureRect" parent="."]
 layout_mode = 0
 offset_right = 1200.0
-offset_bottom = 700.0
+offset_bottom = 720.0
 texture = ExtResource("1_x2qpt")
 expand_mode = 1
 stretch_mode = 6

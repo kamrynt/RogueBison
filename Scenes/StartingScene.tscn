@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://Scenes/starting_scene.gd" id="1_5gfp5"]
 [ext_resource type="Texture2D" uid="uid://dqn5xhrbl8vgk" path="res://assets/Pasted Graphic.png" id="2_1ffow"]
 [ext_resource type="Texture2D" uid="uid://j2lkdihqklv4" path="res://assets/bisonmadness.png" id="2_4limf"]
-[ext_resource type="FontFile" uid="uid://c2g0ehckpfmr" path="res://assets/fonts/PixelifySans-Bold.ttf" id="3_pqi6o"]
+[ext_resource type="FontVariation" path="res://assets/fonts/game_font.tres" id="3_pqi6o"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_w16du"]
 bg_color = Color(0, 0.227451, 0.388235, 1)

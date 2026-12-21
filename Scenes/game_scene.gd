@@ -30,11 +30,14 @@ func _ready() -> void:
 	Globals.room_status.emit("Stage %d: %s. Find the boss room" % [Globals.stage, Globals.current_stage()["title"]])
 	mapGenerator.spawnRoom.setActive(%Character)
 	# The shoe shelf prop only belongs in the first classroom
-	if Globals.stage > 1 and has_node("Bookshelf"):
+	if Globals.current_stage()["folder"] != "Classrooms" and has_node("Bookshelf"):
 		$Bookshelf.queue_free()
 	# Carry Peri's health over from the previous stage
 	if Globals.carry_health > 0.0:
 		player.get_node("HealthComponent").health = Globals.carry_health
+	# Snapshot for "Retry stage" (design doc: restart at the start of the level)
+	Globals.stage_start = {"stage": Globals.stage, "health": Globals.carry_health, "weapon": Globals.weapon_kind,
+		"hearts": Globals.bonus_hearts, "spared": Globals.spared, "finished": Globals.finished, "bison": Globals.has_bison}
 
 	Globals.change_rooms.connect(Callable(self, "handleRoomChange"))
 	# Enemies now spawn per room (see Room.gd) instead of on a global wave timer
@@ -45,11 +48,10 @@ func _ready() -> void:
 	Globals.boss_defeated.connect(_on_boss_defeated)
 	Music.play_game()
 	if Globals.stage == 1:
-		_show_overlay("ROGUE BISON",
-			"Peri's first day at Howard just got weird. The Hampton Pirate stole the MEAC trophy,\nand the rival schools' mascots are standing guard.\n\n"
-			+ "WASD  move      ARROW KEYS  shoot      Q  summon your Bison\n"
-			+ "E  use a door or pick up an item (clear the room first)      ESC  pause\n\n"
-			+ "Beat the Eagle, the Bear and the Hornet, then face the Pirate in Cramton Auditorium.",
+		_show_overlay("THE YARD",
+			"Before anyone takes the trophy back, the Bison wants to see what you've got.\n\n"
+			+ "WASD  move      ARROW KEYS  shoot      E  doors and items      ESC  pause\n\n"
+			+ "Clear each room to open its doors. Beat the Bison and it joins you (Q to call it).",
 			[["Start", _close_overlay]])
 	else:
 		_show_overlay("STAGE %d" % Globals.stage, Globals.current_stage()["title"], [["Go", _close_overlay]])
@@ -85,7 +87,9 @@ func _process(delta: float) -> void:
 	
 	summon_cooldown -= delta
 	if Input.is_action_just_pressed("summon_companion"):
-		if summon_cooldown > 0.0 or (companion_instance and is_instance_valid(companion_instance)):
+		if not Globals.has_bison:
+			Globals.room_status.emit("The Bison hasn't joined you yet. Beat it on the Yard!")
+		elif summon_cooldown > 0.0 or (companion_instance and is_instance_valid(companion_instance)):
 			Globals.room_status.emit("Your Bison is resting (%ds)" % ceil(max(summon_cooldown, 1)))
 		else:
 			companion_ui.toggle_panel()
@@ -143,7 +147,7 @@ func _on_companion_mode_selected(mode: String):
 
 
 # === OVERLAYS (intro, pause, game over, victory) ===
-const FONT := preload("res://assets/fonts/PixelifySans-Bold.ttf")
+const FONT := preload("res://assets/fonts/game_font.tres")
 const NAVY := Color(0, 0.227, 0.388)
 const RED := Color(0.898, 0.098, 0.216)
 var overlay: CanvasLayer = null
@@ -238,9 +242,31 @@ func _to_menu() -> void:
 
 func _on_player_died() -> void:
 	Sfx.play("game_over")
+	Globals.deaths += 1
 	await get_tree().create_timer(0.6).timeout
-	_show_overlay("KNOCKED OUT", "The mascots win this round. Peri will be back.",
-		[["Try again", _restart], ["Main menu", _to_menu]])
+	_show_overlay("KNOCKED OUT", "The mascots win this round. Peri will be back.\n\n" + _stats_text(),
+		[["Retry stage", _retry_stage], ["Restart run", _restart], ["Main menu", _to_menu]])
+
+func _retry_stage() -> void:
+	# Back to the start of this stage with the health and items Peri had then
+	_close_overlay()
+	var st: Dictionary = Globals.stage_start
+	if not st.is_empty():
+		Globals.stage = st["stage"]
+		Globals.carry_health = st["health"]
+		Globals.weapon_kind = st["weapon"]
+		Globals.bonus_hearts = st["hearts"]
+		Globals.spared = st["spared"]
+		Globals.finished = st["finished"]
+		Globals.has_bison = st["bison"]
+	get_tree().reload_current_scene()
+
+func _stats_text() -> String:
+	# End-of-run stats (design doc R-8): completion %, kills, deaths, rooms explored
+	var pct := int(round(100.0 * float(Globals.stage - 1) / Globals.STAGES.size()))
+	var mins := int(Globals.run_time) / 60
+	var secs := int(Globals.run_time) % 60
+	return "Completion %d%%   Kills %d   Rooms cleared %d   Deaths %d   Time %d:%02d" % [pct, Globals.kills, Globals.rooms_cleared, Globals.deaths, mins, secs]
 
 func _on_boss_defeated(boss) -> void:
 	# Clear out any minions, then let the player decide the boss's fate
@@ -249,6 +275,16 @@ func _on_boss_defeated(boss) -> void:
 			e.apply_damage(100000)
 	await get_tree().create_timer(0.8).timeout
 	if not is_instance_valid(boss):
+		return
+	if boss.boss_style == "stampede":
+		# Design doc: once beaten, the Bison joins Peri as her companion
+		Globals.has_bison = true
+		boss.say("You've got heart, freshman. I'm with you.")
+		await get_tree().create_timer(1.6).timeout
+		if is_instance_valid(boss): boss.spare()
+		Sfx.play("summon")
+		_show_overlay("THE BISON JOINS YOU", "Press Q in a fight to call it as a fighter or a healer.\n\nNext up: %s" % Globals.STAGES[Globals.stage]["title"],
+			[["Continue", _next_stage], ["Main menu", _to_menu]])
 		return
 	_show_overlay(boss.boss_name.to_upper(), "Do you want to finish off the boss or spare them?",
 		[["Finish off", func(): _resolve_boss(boss, false)], ["Spare", func(): _resolve_boss(boss, true)]])
@@ -272,16 +308,16 @@ func _resolve_boss(boss, spared: bool) -> void:
 		_show_overlay("STAGE CLEAR!", "Next up: %s\n\nPeri recovers 40 HP." % next,
 			[["Continue", _next_stage], ["Main menu", _to_menu]])
 		return
-	var mins := int(Globals.run_time) / 60
-	var secs := int(Globals.run_time) % 60
+	var rivals: int = Globals.STAGES.size() - 1  # the Bison is a friend, not a rival
 	var ending: String
-	if Globals.spared == Globals.STAGES.size():
+	if Globals.spared == rivals:
 		ending = "UNITY ENDING\nYou spared every rival. They return the MEAC trophy together, and the whole conference shows up for Homecoming."
-	elif Globals.finished == Globals.STAGES.size():
+	elif Globals.finished == rivals:
 		ending = "CHAMPION ENDING\nNo mercy, no rivals left standing. The trophy is back at Howard, but the Yard is quiet."
 	else:
 		ending = "LEGACY ENDING\nSome rivals you spared, some you didn't. The trophy is home, and Peri has left her mark."
-	_show_overlay("VICTORY!", "%s\n\nSpared %d · Finished %d · Run time %d:%02d\nThat's The Real HU." % [ending, Globals.spared, Globals.finished, mins, secs],
+	Globals.stage += 1  # count the final stage as complete for the stats
+	_show_overlay("VICTORY!", "%s\n\nSpared %d · Finished %d\n%s\nThat's The Real HU." % [ending, Globals.spared, Globals.finished, _stats_text()],
 		[["Play again", _restart], ["Main menu", _to_menu]])
 
 

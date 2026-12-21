@@ -8,9 +8,13 @@ signal room_status(text)
 
 # === RUN STATE (survives scene reloads between stages) ===
 const STAGES := [
-	{"folder": "Stage1", "title": "Campus Classrooms", "boss": "eagle", "minion": "crow"},
-	{"folder": "Stage2", "title": "Blackburn Cafeteria", "boss": "bear", "minion": "cub"},
-	{"folder": "Stage4", "title": "Esports Lounge", "boss": "hornet", "minion": "wasp"},
+	# Order set by Kam (2026-12-20); bosses follow the design doc's line-up
+	{"folder": "Yard", "title": "The Yard", "boss": "bison", "minion": "pigeon"},
+	{"folder": "Library", "title": "Founders Library", "boss": "eagle", "minion": "crow"},
+	{"folder": "Classrooms", "title": "Campus Classrooms", "boss": "bear", "minion": "cub"},
+	{"folder": "Arena", "title": "Burr Arena", "boss": "bulldog", "minion": "pup"},
+	{"folder": "Cafeteria", "title": "Blackburn Cafeteria", "boss": "hornet", "minion": "wasp"},
+	{"folder": "Field", "title": "Greene Stadium", "boss": "spartan", "minion": "hoplite"},
 	{"folder": "Final", "title": "Cramton Auditorium", "boss": "pirate", "minion": "deckhand"},
 ]
 var stage := 1
@@ -20,14 +24,44 @@ var spared := 0
 var weapon_kind := ""
 var bonus_hearts := 0
 var finished := 0
+## The Bison joins Peri once she beats it in The Yard
+var has_bison := false
+## Run stats for the end-of-run card
+var kills := 0
+var rooms_cleared := 0
+var deaths := 0
+## Health and items at the start of the current stage, for "Retry stage"
+var stage_start := {}
+
+## Testing shortcut for the web build: index.html?stage=4&boss=1 starts on stage 4,
+## and boss=1 puts the boss in the first room.
+var start_stage := 1
+var debug_boss := false
+
+func _ready() -> void:
+	if OS.has_feature("web"):
+		var q = JavaScriptBridge.eval("window.location.search", true)
+		if typeof(q) == TYPE_STRING and q.length() > 1:
+			for pair in q.substr(1).split("&"):
+				var kv = pair.split("=")
+				if kv.size() == 2 and kv[0] == "stage":
+					start_stage = clampi(int(kv[1]), 1, STAGES.size())
+				elif kv.size() == 2 and kv[0] == "boss":
+					debug_boss = kv[1] == "1"
+	stage = start_stage
 
 func reset_run() -> void:
-	stage = 1
+	stage = start_stage
 	run_time = 0.0
 	carry_health = -1.0
 	spared = 0
 	weapon_kind = ""
 	bonus_hearts = 0
+	has_bison = false
+	kills = 0
+	rooms_cleared = 0
+	deaths = 0
+	stage_start = {}
 	finished = 0
 
 func current_stage() -> Dictionary:

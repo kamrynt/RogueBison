@@ -36,20 +36,22 @@ func getAdjacentRoom(dir):
 # takes in path to stage folder to generate maps out of
 # Room scenes per stage, relative to res://Scenes/Rooms/Stages/
 const STAGE_ROOMS := {
-	"Stage1": {"normal": ["Stage1/Normal_01", "Stage1/Normal_02", "Stage1/Normal_03"], "boss": "Stage1/Normal_04", "reward": "Stage1/RewardRoom"},
-	"Stage2": {"normal": ["Stage2/Normal_01", "Stage2/Normal_02", "Stage2/Normal_03"], "boss": "Stage2/Normal_02", "reward": "Stage2/Normal_03"},
-	"Stage3": {"normal": ["Stage3/Normal_01", "Stage3/Normal_02"], "boss": "Stage3/Normal_01", "reward": "Stage3/Normal_02"},
-	"Stage4": {"normal": ["Stage4/Normal_01", "Stage4/Normal_02", "Stage4/Normal_03"], "boss": "Stage4/BossRoom", "reward": "Stage4/Normal_03"},
-	# Final stage: through the library to the Cramton Auditorium showdown
-	"Final": {"normal": ["Stage3/Normal_01", "Stage3/Normal_02"], "boss": "Final/Auditorium", "reward": "Stage3/Normal_02"},
+	"Yard": {"normal": ["Yard/Normal_01", "Yard/Normal_02", "Yard/Normal_03"], "boss": "Yard/Boss", "reward": "Yard/Normal_02"},
+	"Library": {"normal": ["Stage3/Normal_01", "Stage3/Normal_02"], "boss": "Stage3/Normal_01", "reward": "Stage3/Normal_02"},
+	"Classrooms": {"normal": ["Stage1/Normal_01", "Stage1/Normal_02", "Stage1/Normal_03"], "boss": "Stage1/Normal_04", "reward": "Stage1/RewardRoom"},
+	"Arena": {"normal": ["Arena/Normal_01", "Arena/Normal_02", "Arena/Normal_03"], "boss": "Arena/Boss", "reward": "Arena/Normal_03"},
+	"Cafeteria": {"normal": ["Stage2/Normal_01", "Stage2/Normal_02", "Stage2/Normal_03"], "boss": "Stage2/Normal_02", "reward": "Stage2/Normal_03"},
+	"Field": {"normal": ["Field/Normal_01", "Field/Normal_02", "Field/Normal_03"], "boss": "Field/Boss", "reward": "Field/Normal_02"},
+	"Final": {"normal": ["Final/Auditorium", "Stage4/Normal_01", "Stage4/Normal_02"], "boss": "Final/Auditorium", "reward": "Stage4/Normal_03"},
 }
+
 # Distance between rooms in world space (rooms are 1200x720 screens)
 const ROOM_SPACING := Vector2(2400, 1600)
 
 func generate(stageName):
 	if not STAGE_ROOMS.has(stageName):
 		print("Unknown stage ", stageName, ", using Stage1")
-		stageName = "Stage1"
+		stageName = "Yard"
 	var cfg = STAGE_ROOMS[stageName]
 	var path = "res://Scenes/Rooms/Stages/"
 	normal_room_paths = []
@@ -92,7 +94,7 @@ func buildScene():
 				var coord_key = str(x) + "," + str(y)
 				rooms[coord_key] = room
 				if room.position.length() == 0:
-					room.kind = "spawn"
+					room.kind = "boss" if Globals.debug_boss else "spawn"
 					spawnRoom = room
 					currentRoom = room
 				room.position *= ROOM_SPACING
