@@ -60,9 +60,11 @@ func shoot(direction):
 	var projectile = load(weapon.projectilePath)
 	var projectileInstance = projectile.instantiate()
 
-	cooldown_timer = max(weapon.cooldown, 0.08)
+	var fire_mult: float = parent.get("fire_mult") if parent.get("fire_mult") != null else 1.0
+	var dmg_mult: float = parent.get("dmg_mult") if parent.get("dmg_mult") != null else 1.0
+	cooldown_timer = max(weapon.cooldown * fire_mult, 0.06)
 	Sfx.play("shoot")
-	projectileInstance.damage = weapon.damage if weapon.damage > 0 else damage
+	projectileInstance.damage = (weapon.damage if weapon.damage > 0 else damage) * dmg_mult
 	projectileInstance.enabled = true
 	projectileInstance.dir = direction
 	projectileInstance.spawnPos = parent.global_position + Vector2.from_angle(direction) * 24

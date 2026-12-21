@@ -238,7 +238,8 @@ func _spawnBoss() -> void:
 func spawnMonsters(target: Node2D) -> void:
 	match kind:
 		"normal":
-			for i in randi_range(3, 5):
+			# A few more enemies per room as the stages go on
+			for i in randi_range(3, 4 + Globals.stage / 3):
 				_spawnEnemy(target)
 		"boss":
 			_spawnBoss()
@@ -250,7 +251,8 @@ func spawnMonsters(target: Node2D) -> void:
 			if not _reward_given:
 				_reward_given = true
 				var pu := PowerUp.new()
-				var pool := ["pencils", "hornet_bow", "plate", "pride"]
+				var pool := ["pencils", "hornet_bow", "plate"] + PowerUp.PASSIVES
+				pool.erase(Globals.weapon_kind)
 				var hc = target.get_node_or_null("HealthComponent") if target else null
 				if hc and hc.health < hc.MAX_HEALTH * 0.5:
 					pool = ["plate", "plate", "pride"]
@@ -258,8 +260,58 @@ func spawnMonsters(target: Node2D) -> void:
 				pu.position = Vector2(600, 400)
 				add_child(pu)
 				Globals.room_status.emit("A power-up! Walk up to it to see what it does")
+		"spawn":
+			cleared = true
+			if Globals.stage >= 2 and not _reward_given:
+				_reward_given = true
+				_build_cstore()
 		_:
 			cleared = true
+
+## The C-store (design doc): a shop and the Bison upgrade station, in the first room of every stage after the Yard
+func _build_cstore() -> void:
+	var counter := Sprite2D.new()
+	counter.texture = preload("res://assets/items/cstore.png")
+	counter.position = Vector2(600, 262)
+	counter.z_index = 1
+	add_child(counter)
+	var body := StaticBody2D.new()
+	body.collision_layer = 4
+	body.collision_mask = 0
+	var c := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(260, 70)
+	c.shape = r
+	c.position = Vector2(600, 282)
+	body.add_child(c)
+	add_child(body)
+	# Three random goods, priced
+	var pool: Array = PowerUp.PASSIVES.duplicate() + ["plate"]
+	pool.shuffle()
+	var prices := {"plate": 4, "pride": 10, "hoodie": 9}
+	for i in 3:
+		var pu := PowerUp.new()
+		pu.kind = pool[i]
+		pu.price = prices.get(pool[i], 7)
+		pu.position = Vector2(440 + i * 160, 380)
+		add_child(pu)
+	# Bison upgrade station: pick a path once, then train it up to level 3
+	if Globals.has_bison:
+		if Globals.bison_path == "":
+			for spec in [["bison_fighter", 300], ["bison_healer", 900]]:
+				var b := PowerUp.new()
+				b.kind = spec[0]
+				b.price = 6
+				b.position = Vector2(spec[1], 520)
+				b.add_to_group("bison_offer")
+				add_child(b)
+		elif Globals.bison_level < 3:
+			var b := PowerUp.new()
+			b.kind = "bison_train"
+			b.price = 6 + 4 * Globals.bison_level
+			b.position = Vector2(900, 520)
+			add_child(b)
+	Globals.room_status.emit("Welcome to the C-store! You have %d coins" % Globals.coins)
 
 func getDirCoords(dir):
 	match dir:
@@ -299,6 +351,8 @@ func _process(delta: float) -> void:
 		cleared = true
 		monsters.clear()
 		Globals.rooms_cleared += 1
+		if kind == "normal" and randf() < 0.5:
+			Coin.drop(self, Vector2(600, 420), 1 + int(randf() < 0.3))
 		if kind != "boss":
 			Sfx.play("clear")
 			Globals.room_status.emit("Room clear! Walk to a door and press E")

@@ -157,6 +157,8 @@ Hampton crashes Bison 101 orientation and steals the MEAC trophy. Peri sets out 
 
 Every boss fights in three phases, with a roar, a flash and a taunt at each phase change. Each hit on Peri costs half a heart or a full heart. Clear a room to unlock its doors (green arrows are open, red are locked). Reward rooms hold power-ups: walk up to one to see what it does, then press E. After each rival boss you choose to finish them off or spare them, and that choice decides which of three endings you get. If Peri is knocked out, **Retry stage** puts you back at the start of that stage, and the end screen shows your completion %, kills, rooms cleared and deaths.
 
+**Coins, the C-store and leveling.** Enemies and cleared rooms drop coins. From stage 2 on, every stage starts at the C-store, which sells three random items (Homecoming Jacket, Mecca Hoodie, Yardfest Speaker, Library Coffee, Bison Lanyard, Bison Pride, Grandma's Plate) and runs the Bison upgrade station. There you train the Bison once as a **fighter** (harder hits, and Q sends it straight in) or a **healer** (it shows up on its own when you're low, and from level 2 it adds a shield), then level it up to 3. Kills earn XP, and every level-up lets you put a point into Quick Hands (fire rate), Big Heart (+1 heart) or Bison Bond (Bison cooldown and damage). Items stack, and the pause menu shows your build.
+
 Testing shortcut for the web build: `index.html?stage=4&boss=1` starts on stage 4 with the boss in the first room.
 
 ---
