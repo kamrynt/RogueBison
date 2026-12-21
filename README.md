@@ -150,7 +150,7 @@ Hampton crashes Bison 101 orientation and steals the MEAC trophy. Peri sets out 
 | 1 | The Yard | The Howard Bison, who joins Peri as her companion once beaten (Q to call it) |
 | 2 | Founders Library | NC Central Eagle |
 | 3 | Campus Classrooms (desks block shots, so use them as cover) | Morgan State Bear |
-| 4 | Burr Arena | SC State Bulldog |
+| 4 | Burr Gymnasium | SC State Bulldog |
 | 5 | Blackburn Cafeteria | Delaware State Hornet |
 | 6 | Greene Stadium | Norfolk State Spartan |
 | 7 | Cramton Auditorium | The Hampton Pirate and his crew |
