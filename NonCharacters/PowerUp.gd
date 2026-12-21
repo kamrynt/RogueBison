@@ -11,17 +11,57 @@ const KINDS := {
 		"icon": preload("res://assets/hud/Hornet.png"), "scale": 0.0},
 	"pride": {"name": "Bison Pride", "description": "Adds one extra heart to your max health (and fills it).",
 		"icon": preload("res://assets/hud/health.png"), "scale": 1.4},
+	"jacket": {"name": "Homecoming Jacket", "description": "Peri moves 12% faster. Stacks.",
+		"icon": preload("res://assets/items/jacket.png"), "scale": 2.6},
+	"hoodie": {"name": "Mecca Hoodie", "description": "+1 heart, and you blink longer after a hit. Stacks.",
+		"icon": preload("res://assets/items/hoodie.png"), "scale": 2.6},
+	"speaker": {"name": "Yardfest Speaker", "description": "Your shots hit 25% harder. Stacks.",
+		"icon": preload("res://assets/items/speaker.png"), "scale": 2.6},
+	"coffee": {"name": "Library Coffee", "description": "Shoot 20% faster. Stacks.",
+		"icon": preload("res://assets/items/coffee.png"), "scale": 2.6},
+	"lanyard": {"name": "Bison Lanyard", "description": "Enemies drop coins more often, and bosses pay more. Stacks.",
+		"icon": preload("res://assets/items/lanyard.png"), "scale": 2.6},
+	"bison_fighter": {"name": "Bison: Fighter Training", "description": "Your Bison becomes a fighter: harder horn and kick hits, and Q sends it straight into the fight.",
+		"icon": preload("res://assets/items/bison_fighter.png"), "scale": 2.6},
+	"bison_healer": {"name": "Bison: Healer Training", "description": "Your Bison becomes a healer: it heals more and comes on its own when your health is low.",
+		"icon": preload("res://assets/items/bison_healer.png"), "scale": 2.6},
+	"bison_train": {"name": "Bison Training", "description": "Level up your Bison's specialty.",
+		"icon": preload("res://assets/items/bison_fighter.png"), "scale": 2.6},
 }
+## Items that stack (Isaac-style passives); the shop and reward rooms pick from these
+const PASSIVES := ["jacket", "hoodie", "speaker", "coffee", "lanyard", "pride"]
 
 var kind := "pencils"
 var itemName := ""
 var description := ""
 var player_near := false
+## Coins needed to take it (0 = free). Shop items show a price tag.
+var price := 0
 
 func _ready() -> void:
 	var cfg: Dictionary = KINDS[kind]
 	itemName = cfg["name"]
 	description = cfg["description"]
+	if kind == "bison_train":
+		var G = get_node("/root/Globals")
+		itemName = "Bison %s Training Lv %d" % [G.bison_path.capitalize(), G.bison_level + 1]
+		description = "Your Bison gets stronger at its specialty. Level %d of 3." % (G.bison_level + 1)
+		cfg = cfg.duplicate()
+		cfg["icon"] = preload("res://assets/items/bison_healer.png") if G.bison_path == "healer" else cfg["icon"]
+	if price > 0:
+		var tag := Label.new()
+		tag.text = "%d" % price
+		tag.add_theme_font_override("font", preload("res://assets/fonts/game_font.tres"))
+		tag.add_theme_font_size_override("font_size", 20)
+		tag.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+		tag.add_theme_color_override("font_outline_color", Color.BLACK)
+		tag.add_theme_constant_override("outline_size", 6)
+		tag.position = Vector2(-4, 30)
+		add_child(tag)
+		var coin := Sprite2D.new()
+		coin.texture = preload("res://assets/items/coin.png")
+		coin.position = Vector2(-16, 44)
+		add_child(coin)
 	collision_layer = 0
 	collision_mask = 1
 	var shape := CollisionShape2D.new()
@@ -79,8 +119,18 @@ func _plate_texture() -> ImageTexture:
 
 func _process(_delta: float) -> void:
 	if player_near and Input.is_action_just_pressed("interact"):
+		var G = get_node("/root/Globals")
+		if price > 0 and G.coins < price:
+			G.room_status.emit("Not enough coins (%d needed, you have %d)" % [price, G.coins])
+			return
 		var p = get_tree().get_first_node_in_group("player")
 		if p and p.has_method("apply_powerup"):
+			if price > 0:
+				G.add_coins(-price)
+				get_node("/root/Sfx").play("buy")
+			if kind.begins_with("bison_"):
+				for other in get_tree().get_nodes_in_group("bison_offer"):
+					if other != self: other.queue_free()
 			p.apply_powerup(kind)
 			get_node("/root/Globals").hoverItem.emit(null)
 			get_node("/root/Globals").room_status.emit("%s: %s" % [itemName, description])

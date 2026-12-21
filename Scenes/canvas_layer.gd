@@ -18,6 +18,8 @@ var boss_root: Control
 var boss_fill: ColorRect
 var boss_name: Label
 var minimap: Control
+var econ_label: Label
+var xp_bar: ColorRect
 
 func _ready() -> void:
 	for n in ["Label", "Label2", "Label3", "Label4"]:
@@ -25,7 +27,7 @@ func _ready() -> void:
 		if l: l.hide()
 
 	# Dark plates so HUD stays readable over busy back walls
-	for rect in [Rect2(8, 6, 248, 72), Rect2(1032, 6, 160, 122)]:
+	for rect in [Rect2(8, 6, 300, 98), Rect2(1032, 6, 160, 122)]:
 		var plate := Panel.new()
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.02, 0.04, 0.1, 0.72)
@@ -58,8 +60,22 @@ func _ready() -> void:
 	add_child(status)
 
 	item_label = _label("", 18)
-	item_label.position = Vector2(20, 78)
+	item_label.position = Vector2(20, 104)
 	add_child(item_label)
+
+	# Coins, level and Bison (second HUD line)
+	var coin := TextureRect.new()
+	coin.texture = preload("res://assets/items/coin.png")
+	coin.position = Vector2(16, 74)
+	add_child(coin)
+	econ_label = _label("", 17)
+	econ_label.position = Vector2(42, 74)
+	add_child(econ_label)
+	xp_bar = ColorRect.new()
+	xp_bar.color = Color(0.4, 0.75, 1.0)
+	xp_bar.position = Vector2(20, 98)
+	xp_bar.size = Vector2(0, 3)
+	add_child(xp_bar)
 
 	var hint := _label("WASD move   ARROWS shoot   Q Bison   E door/item   ESC pause", 16)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -147,6 +163,13 @@ func _process(_delta: float) -> void:
 		else:
 			h.texture = _heart_frame(0); h.modulate = Color(0.15, 0.15, 0.2, 0.8)
 
+	heart_box.scale = Vector2.ONE * (0.62 if hearts.size() > 6 else 1.0)
+	var bison := ""
+	if Globals.has_bison:
+		bison = "   Bison" + ("" if Globals.bison_path == "" else " %s %d" % [Globals.bison_path.capitalize(), Globals.bison_level])
+	econ_label.text = "%d    Lv %d%s" % [Globals.coins, Globals.level, bison]
+	xp_bar.size.x = 280.0 * float(Globals.xp) / float(Globals.xp_needed())
+
 	var boss = null
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e.is_boss and is_instance_valid(e) and e.is_inside_tree():
@@ -222,7 +245,8 @@ func _on_hover_item(item) -> void:
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dl.custom_minimum_size = Vector2(420, 0)
 		box.add_child(dl)
-	var k := _label("Press E to take it", 16)
+	var price: int = item.get("price") if item.get("price") != null else 0
+	var k := _label("Press E to buy it for %d coins (you have %d)" % [price, Globals.coins] if price > 0 else "Press E to take it", 16)
 	k.modulate = Color(1, 1, 1, 0.75)
 	box.add_child(k)
 	popup.position = Vector2(370, 500)

@@ -267,9 +267,15 @@ func _die() -> void:
 			if sprite is AnimatedSprite2D:
 				sprite.speed_scale = 0.3
 		Sfx.play("hit")
+		Globals.add_xp(6)
+		Globals.add_coins(5 + Globals.count("lanyard") * 2)  # paid straight out, the stage ends right after
 		Globals.boss_defeated.emit(self)
 		return
 	Globals.kills += 1
+	Globals.add_xp(1)
+	var chance := 0.35 + 0.15 * Globals.count("lanyard")
+	if randf() < chance:
+		Coin.drop(get_parent(), position + $CollisionShape2D.position, 1)
 	_vanish("enemy_die")
 
 func finish_off() -> void:

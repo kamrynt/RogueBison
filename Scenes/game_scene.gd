@@ -37,7 +37,9 @@ func _ready() -> void:
 		player.get_node("HealthComponent").health = Globals.carry_health
 	# Snapshot for "Retry stage" (design doc: restart at the start of the level)
 	Globals.stage_start = {"stage": Globals.stage, "health": Globals.carry_health, "weapon": Globals.weapon_kind,
-		"hearts": Globals.bonus_hearts, "spared": Globals.spared, "finished": Globals.finished, "bison": Globals.has_bison}
+		"hearts": Globals.bonus_hearts, "spared": Globals.spared, "finished": Globals.finished, "bison": Globals.has_bison,
+		"coins": Globals.coins, "passives": Globals.passives.duplicate(), "xp": Globals.xp, "level": Globals.level,
+		"skills": Globals.skills.duplicate(), "bison_path": Globals.bison_path, "bison_level": Globals.bison_level}
 
 	Globals.change_rooms.connect(Callable(self, "handleRoomChange"))
 	# Enemies now spawn per room (see Room.gd) instead of on a global wave timer
@@ -80,15 +82,32 @@ func handleRoomChange(dir):
 
 
 
+const SKILLS := {
+	"speed": ["Quick Hands", "Shoot 8% faster"],
+	"health": ["Big Heart", "+1 heart"],
+	"bond": ["Bison Bond", "Bison comes back 1.5 s sooner and hits 15% harder"],
+}
+
 func _process(delta: float) -> void:
 	roomChangeTimer -= delta
 	if Input.is_action_just_pressed("ui_cancel") and overlay == null:
-		_show_overlay("PAUSED", "", [["Resume", _close_overlay], ["Restart", _restart], ["Main menu", _to_menu]])
+		_show_overlay("PAUSED", _run_summary(), [["Resume", _close_overlay], ["Restart", _restart], ["Main menu", _to_menu]])
+	if Globals.pending_levels > 0 and overlay == null and not player.dead:
+		_show_level_up()
 	
 	summon_cooldown -= delta
+	# Healer path: the Bison comes on its own when Peri is low (design doc R-1.5)
+	if Globals.bison_path == "healer" and summon_cooldown <= 0.0 and not (companion_instance and is_instance_valid(companion_instance)):
+		var hc = player.get_node("HealthComponent")
+		if hc.health > 0 and hc.health <= hc.MAX_HEALTH * 0.35:
+			Globals.room_status.emit("Your Bison rushes in to heal you!")
+			_on_companion_mode_selected("healer")
 	if Input.is_action_just_pressed("summon_companion"):
 		if not Globals.has_bison:
 			Globals.room_status.emit("The Bison hasn't joined you yet. Beat it on the Yard!")
+		elif Globals.bison_path != "" and summon_cooldown <= 0.0 and not (companion_instance and is_instance_valid(companion_instance)):
+			# A trained Bison skips the menu and does its specialty
+			_on_companion_mode_selected("attacker" if Globals.bison_path == "fighter" else "healer")
 		elif summon_cooldown > 0.0 or (companion_instance and is_instance_valid(companion_instance)):
 			Globals.room_status.emit("Your Bison is resting (%ds)" % ceil(max(summon_cooldown, 1)))
 		else:
@@ -125,7 +144,8 @@ const SUMMON_COOLDOWN := 10.0
 func _on_companion_mode_selected(mode: String):
 	if companion_instance and is_instance_valid(companion_instance):
 		return
-	summon_cooldown = SUMMON_COOLDOWN
+	# Bison Bond skill and healer training shorten the cooldown
+	summon_cooldown = max(4.0, SUMMON_COOLDOWN - 1.5 * Globals.skills["bond"] - (2.0 * Globals.bison_level if Globals.bison_path == "healer" else 0.0))
 	Sfx.play("summon")
 
 	companion_instance = companion_scene.instantiate()
@@ -142,7 +162,22 @@ func _on_companion_mode_selected(mode: String):
 		var healer = companion_instance.get_node_or_null("HealerBehavior")
 		if healer:
 			healer.set_process(true)
+	# Upgrades from the C-store and the Bison Bond skill
+	var lvl: int = Globals.bison_level
+	var power: float = 1.0 + 0.15 * Globals.skills["bond"] + (0.5 * lvl if Globals.bison_path == "fighter" else 0.0)
+	companion_instance.horn_damage *= power
+	companion_instance.kick_damage *= power
+	if Globals.bison_path == "fighter":
+		companion_instance.speed *= 1.0 + 0.2 * lvl
+		companion_instance.attack_cooldown *= pow(0.8, lvl)
 	add_child(companion_instance)
+	# The Bison's look changes with its path (design doc R-1.7)
+	var spr = companion_instance.get_node_or_null("BisonSprite2")
+	if spr and Globals.bison_path != "":
+		spr.modulate = Color(1.35, 0.75, 0.7) if Globals.bison_path == "fighter" else Color(0.8, 1.35, 0.9)
+		spr.scale *= 1.0 + 0.1 * lvl
+	if mode == "healer" and Globals.bison_path == "healer" and lvl >= 2:
+		player.invuln = 1.5 + 0.5 * lvl  # healer shield
 	
 
 
@@ -247,6 +282,43 @@ func _on_player_died() -> void:
 	_show_overlay("KNOCKED OUT", "The mascots win this round. Peri will be back.\n\n" + _stats_text(),
 		[["Retry stage", _retry_stage], ["Restart run", _restart], ["Main menu", _to_menu]])
 
+func _show_level_up() -> void:
+	# Player leveling (design doc R-7): pick where to put the new point
+	var buttons := []
+	for k in SKILLS:
+		if Globals.skills[k] < Globals.SKILL_MAX and not (k == "bond" and not Globals.has_bison):
+			buttons.append(["%s %d/%d" % [SKILLS[k][0], Globals.skills[k] + 1, Globals.SKILL_MAX], _pick_skill.bind(k)])
+	if buttons.is_empty():
+		Globals.pending_levels = 0
+		return
+	var lines := []
+	for k in SKILLS:
+		lines.append("%s: %s" % [SKILLS[k][0], SKILLS[k][1]])
+	Sfx.play("levelup")
+	_show_overlay("LEVEL %d!" % (Globals.level - Globals.pending_levels + 1), "Pick a skill to improve.\n\n" + "\n".join(lines), buttons)
+
+func _pick_skill(k: String) -> void:
+	Globals.pending_levels -= 1
+	Globals.skills[k] += 1
+	player.apply_stats()
+	if k == "health":
+		var hc = player.get_node("HealthComponent")
+		hc.health = min(hc.health + 20.0, hc.MAX_HEALTH)
+	Globals.room_status.emit("%s is now %d/%d" % [SKILLS[k][0], Globals.skills[k], Globals.SKILL_MAX])
+	_close_overlay()
+
+func _run_summary() -> String:
+	var items := []
+	for it in ["jacket", "hoodie", "speaker", "coffee", "lanyard"]:
+		if Globals.count(it) > 0:
+			items.append("%s x%d" % [PowerUp.KINDS[it]["name"], Globals.count(it)])
+	var skills := []
+	for k in SKILLS:
+		skills.append("%s %d/%d" % [SKILLS[k][0], Globals.skills[k], Globals.SKILL_MAX])
+	var bison := "not met yet" if not Globals.has_bison else ("untrained" if Globals.bison_path == "" else "%s level %d" % [Globals.bison_path, Globals.bison_level])
+	return "Level %d · %d coins\nSkills: %s\nItems: %s\nBison: %s" % [Globals.level, Globals.coins, ", ".join(skills),
+		"none yet" if items.is_empty() else ", ".join(items), bison]
+
 func _retry_stage() -> void:
 	# Back to the start of this stage with the health and items Peri had then
 	_close_overlay()
@@ -259,6 +331,13 @@ func _retry_stage() -> void:
 		Globals.spared = st["spared"]
 		Globals.finished = st["finished"]
 		Globals.has_bison = st["bison"]
+		Globals.coins = st["coins"]
+		Globals.passives = st["passives"].duplicate()
+		Globals.xp = st["xp"]
+		Globals.level = st["level"]
+		Globals.skills = st["skills"].duplicate()
+		Globals.bison_path = st["bison_path"]
+		Globals.bison_level = st["bison_level"]
 	get_tree().reload_current_scene()
 
 func _stats_text() -> String:

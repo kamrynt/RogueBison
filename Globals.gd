@@ -26,6 +26,37 @@ var bonus_hearts := 0
 var finished := 0
 ## The Bison joins Peri once she beats it in The Yard
 var has_bison := false
+## Economy and progression (design doc: C-store shop, Bison upgrades, player leveling)
+signal coins_changed
+signal level_up
+var coins := 0
+var passives: Array = []          # stackable items bought or found this run
+var xp := 0
+var level := 1
+var skills := {"speed": 0, "health": 0, "bond": 0}
+const SKILL_MAX := 5
+var bison_path := ""              # "", "fighter" or "healer"
+var bison_level := 0              # 0-3, raised at the C-store
+var pending_levels := 0           # level-ups waiting for a skill pick
+
+func add_coins(n: int) -> void:
+	coins += n
+	coins_changed.emit()
+
+func xp_needed() -> int:
+	return 6 + level * 4
+
+func add_xp(n: int) -> void:
+	xp += n
+	if xp >= xp_needed():
+		xp -= xp_needed()
+		level += 1
+		pending_levels += 1
+		level_up.emit()
+
+func count(item: String) -> int:
+	return passives.count(item)
+
 ## Run stats for the end-of-run card
 var kills := 0
 var rooms_cleared := 0
@@ -58,6 +89,14 @@ func reset_run() -> void:
 	weapon_kind = ""
 	bonus_hearts = 0
 	has_bison = false
+	coins = 0
+	passives = []
+	xp = 0
+	level = 1
+	skills = {"speed": 0, "health": 0, "bond": 0}
+	bison_path = ""
+	bison_level = 0
+	pending_levels = 0
 	kills = 0
 	rooms_cleared = 0
 	deaths = 0

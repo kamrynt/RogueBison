@@ -11,6 +11,9 @@ const SOUNDS := {
 	"summon": preload("res://Audio/sfx/summon.wav"),
 	"victory": preload("res://Audio/sfx/victory.wav"),
 	"game_over": preload("res://Audio/sfx/game_over.wav"),
+	"coin": preload("res://Audio/sfx/coin.wav"),
+	"buy": preload("res://Audio/sfx/buy.wav"),
+	"levelup": preload("res://Audio/sfx/levelup.wav"),
 }
 const VOICES := 10
 var players: Array[AudioStreamPlayer] = []

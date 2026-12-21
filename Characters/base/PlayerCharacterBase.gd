@@ -21,11 +21,31 @@ func _ready() -> void:
 		weapon = load(STARTING_WEAPON).instantiate()
 		weapon.damage = 20.0
 		weapon.cooldown = 0.3
-	# Power-ups carry over between stages
-	healthNode.MAX_HEALTH = 100.0 + 20.0 * Globals.bonus_hearts
+	# Power-ups, items and skills carry over between stages
+	apply_stats()
 	healthNode.health = healthNode.MAX_HEALTH
 	if Globals.weapon_kind != "":
 		_set_weapon(Globals.weapon_kind)
+
+## Multipliers read by AttackComponent (items and skills change these)
+var fire_mult := 1.0
+var dmg_mult := 1.0
+var base_speed := -1.0
+
+func extra_hearts() -> int:
+	return Globals.bonus_hearts + Globals.count("hoodie") + Globals.skills["health"]
+
+func apply_stats() -> void:
+	# Recompute everything from the run state, so stacking is always right
+	healthNode.MAX_HEALTH = 100.0 + 20.0 * extra_hearts()
+	healthNode.health = min(healthNode.health, healthNode.MAX_HEALTH)
+	fire_mult = pow(0.92, Globals.skills["speed"]) * pow(0.83, Globals.count("coffee"))
+	dmg_mult = 1.0 + 0.25 * Globals.count("speaker")
+	invulnerable_time = 0.8 + 0.3 * Globals.count("hoodie")
+	if movementNode:
+		if base_speed < 0.0:
+			base_speed = movementNode.MAX_VELOCITY
+		movementNode.MAX_VELOCITY = base_speed * pow(1.12, Globals.count("jacket"))
 
 const HORNET_ARROW := preload("res://assets/hud/hornetprojectile.png")
 var projectile_texture: Texture2D = null
@@ -50,8 +70,17 @@ func apply_powerup(kind: String) -> void:
 			healthNode.health = healthNode.MAX_HEALTH
 		"pride":
 			Globals.bonus_hearts += 1
-			healthNode.MAX_HEALTH += 20.0
+			apply_stats()
 			healthNode.health = healthNode.MAX_HEALTH
+		"jacket", "hoodie", "speaker", "coffee", "lanyard":
+			Globals.passives.append(kind)
+			apply_stats()
+			if kind == "hoodie":
+				healthNode.health = min(healthNode.health + 20.0, healthNode.MAX_HEALTH)
+		"bison_fighter", "bison_healer", "bison_train":
+			if kind != "bison_train":
+				Globals.bison_path = "fighter" if kind == "bison_fighter" else "healer"
+			Globals.bison_level += 1
 
 func _physics_process(delta):
 	invuln -= delta
