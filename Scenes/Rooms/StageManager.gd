@@ -15,6 +15,7 @@ var rooms: Dictionary = {}
 var normal_room_paths: Array[String] = []
 var boss_room_path: String
 var reward_room_path: String
+var spawn_room_path: String = ""
 func _init(w = null,h = null) -> void:
 	if w != null:
 		width = w
@@ -42,7 +43,7 @@ const STAGE_ROOMS := {
 	"Arena": {"normal": ["Arena/Normal_01", "Arena/Normal_02", "Arena/Normal_03"], "boss": "Arena/Boss", "reward": "Arena/Normal_03"},
 	"Cafeteria": {"normal": ["Stage2/Normal_01", "Stage2/Normal_02", "Stage2/Normal_03"], "boss": "Stage2/Normal_02", "reward": "Stage2/Normal_03"},
 	"Field": {"normal": ["Field/Normal_01", "Field/Normal_02", "Field/Normal_03"], "boss": "Field/Boss", "reward": "Field/Normal_02"},
-	"Final": {"normal": ["Final/Auditorium", "Stage4/Normal_01", "Stage4/Normal_02"], "boss": "Final/Auditorium", "reward": "Stage4/Normal_03"},
+	"Final": {"spawn": "Final/Lobby", "normal": ["Final/House", "Final/Backstage", "Final/Lobby"], "boss": "Final/Auditorium", "reward": "Stage4/Normal_03"},
 }
 
 # Distance between rooms in world space (rooms are 1200x720 screens)
@@ -59,6 +60,7 @@ func generate(stageName):
 		normal_room_paths.append(path + n + ".tscn")
 	boss_room_path = path + cfg["boss"] + ".tscn"
 	reward_room_path = path + cfg["reward"] + ".tscn"
+	spawn_room_path = path + cfg["spawn"] + ".tscn" if cfg.has("spawn") else ""
 	var succ = _generate(0)
 	var counter = 0
 	while !succ and counter < 100:
@@ -76,6 +78,8 @@ func buildScene():
 			if mazeGenerator.grid[y][x] != 0:
 				
 				var randRoom = normal_room_paths.pick_random()
+				if spawn_room_path != "" and spawnRoomCoords == Vector2(x,y) and not Globals.debug_boss:
+					randRoom = spawn_room_path
 				
 				if bossRoomCoords == Vector2(x,y):
 					randRoom = boss_room_path

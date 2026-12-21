@@ -12,7 +12,7 @@ const STAGES := [
 	{"folder": "Yard", "title": "The Yard", "boss": "bison", "minion": "pigeon"},
 	{"folder": "Library", "title": "Founders Library", "boss": "eagle", "minion": "crow"},
 	{"folder": "Classrooms", "title": "Campus Classrooms", "boss": "bear", "minion": "cub"},
-	{"folder": "Arena", "title": "Burr Arena", "boss": "bulldog", "minion": "pup"},
+	{"folder": "Arena", "title": "Burr Gymnasium", "boss": "bulldog", "minion": "pup"},
 	{"folder": "Cafeteria", "title": "Blackburn Cafeteria", "boss": "hornet", "minion": "wasp"},
 	{"folder": "Field", "title": "Greene Stadium", "boss": "spartan", "minion": "hoplite"},
 	{"folder": "Final", "title": "Cramton Auditorium", "boss": "pirate", "minion": "deckhand"},

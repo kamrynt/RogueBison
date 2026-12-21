@@ -7,4 +7,4 @@
 script = ExtResource("1_room")
 background = ExtResource("2_bg")
 wall_top = 176.0
-obstacles = Array[Rect2]([Rect2(135.0, 310, 50, 30), Rect2(455.0, 330, 30, 30), Rect2(715.0, 330, 30, 30), Rect2(1015.0, 620, 50, 30), Rect2(175.0, 630, 50, 30)])
+obstacles = Array[Rect2]([Rect2(148, 316, 24, 28), Rect2(464, 360, 12, 12), Rect2(724, 360, 12, 12), Rect2(372, 644, 56, 18), Rect2(772, 644, 56, 18), Rect2(1028, 636, 24, 28)])

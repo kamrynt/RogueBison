@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://Scenes/Rooms/EsportsRoom.gd" id="1_room"]
+[ext_resource type="Texture2D" path="res://assets/rooms/cramton_lobby.png" id="2_bg"]
+
+[node name="CramtonLobby" type="Node2D"]
+script = ExtResource("1_room")
+background = ExtResource("2_bg")
+wall_top = 176.0
+obstacles = Array[Rect2]([Rect2(120, 280, 100, 40), Rect2(314, 584, 168, 20), Rect2(734, 584, 168, 20), Rect2(972, 324, 56, 18)])
