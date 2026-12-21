@@ -16,21 +16,42 @@ var kind := "normal"  # "spawn", "normal", "reward", "boss" (set by StageManager
 
 const ENEMY_SCENE := preload("res://Characters/enemies/enemy.tscn")
 const BOSSES := {
+	"bison": {"name": "The Howard Bison", "sheet": preload("res://assets/boss/bison_run.png"),
+		"frame": Vector2(248, 161), "frames": 8, "fps": 12, "scale": 0.75, "style": "stampede",
+		"health": 700.0, "speed": 85.0, "cooldown": 2.4, "faces_left": true,
+		"taunts": ["Prove you belong on the Yard.", "Not bad, freshman!", "Okay, okay... you've got heart."]},
+	"bulldog": {"name": "The SC State Bulldog", "texture": preload("res://assets/boss/sc_bulldog.png"),
+		"scale": 0.38, "style": "bulldog", "health": 1400.0, "speed": 95.0, "cooldown": 1.8, "faces_left": true,
+		"taunts": ["This is MY court.", "Full-court press!", "Grrr... you're not leaving!"]},
+	"spartan": {"name": "The Norfolk State Spartan", "texture": preload("res://assets/boss/norfolk_spartan.png"),
+		"scale": 0.55, "style": "spartan", "health": 1700.0, "speed": 80.0, "cooldown": 1.6, "faces_left": true,
+		"taunts": ["This field is a battlefield.", "Shields up!", "Spartans never kneel... almost."]},
 	"pirate": {"name": "The Hampton Pirate", "sheet": preload("res://assets/boss/hampton_pirate_walk.png"),
 		"frame": Vector2(229, 182), "frames": 15, "fps": 12, "scale": 0.9, "style": "spread",
-		"health": 900.0, "speed": 70.0, "cooldown": 1.4, "faces_left": true},
+		"health": 900.0, "speed": 70.0, "cooldown": 1.4, "faces_left": true,
+		"taunts": ["Real HU? Y'all still living off old stories.", "Crew! All hands!", "Alright, alright... you earned it."]},
 	"bear": {"name": "The Morgan State Bear", "sheet": preload("res://assets/boss/morgan_bear_run.png"),
 		"frame": Vector2(215, 196), "frames": 12, "fps": 14, "scale": 0.8, "style": "charge",
-		"health": 1100.0, "speed": 80.0, "cooldown": 2.2, "faces_left": true},
+		"health": 1100.0, "speed": 80.0, "cooldown": 2.2, "faces_left": true,
+		"taunts": ["Morgan doesn't back down.", "Here comes the charge!", "One more round..."]},
 	"eagle": {"name": "The NC Central Eagle", "sheet": preload("res://assets/boss/eagle_fly.png"),
 		"frame": Vector2(202, 182), "frames": 8, "fps": 10, "scale": 0.8, "style": "ring",
-		"health": 1300.0, "speed": 110.0, "cooldown": 1.6, "faces_left": false, "flying": true, "projectile": "feather"},
+		"health": 1300.0, "speed": 110.0, "cooldown": 1.6, "faces_left": false, "flying": true, "projectile": "feather",
+		"taunts": ["Up here, freshman!", "Feathers everywhere!", "The Eagle doesn't fall..."]},
 	"hornet": {"name": "The Yellow Hornet", "sheet": preload("res://assets/boss/yellow_hornet_fly.png"),
 		"frame": Vector2(194, 217), "frames": 16, "fps": 20, "scale": 0.7, "style": "hornet",
-		"health": 1500.0, "speed": 130.0, "cooldown": 1.1, "faces_left": true},
+		"health": 1500.0, "speed": 130.0, "cooldown": 1.1, "faces_left": true,
+		"taunts": ["Buzz off, Bison.", "Swarm!", "Still stinging!"]},
 }
 # Mascot minions for each stage (art reused from the boss sheets, drawn smaller)
 const MINIONS := {
+	"pigeon": {"sheet": preload("res://assets/boss/eagle_fly.png"), "frame": Vector2(202, 182), "frames": 8, "scale": 0.26,
+		"health": 25.0, "speed": 110.0, "projectile": "", "melee": true, "cooldown": 1.0, "faces_left": false, "flying": true,
+		"tint": Color(2.4, 2.4, 2.6)},
+	"pup": {"texture": preload("res://assets/boss/sc_bulldog.png"), "scale": 0.13,
+		"health": 60.0, "speed": 175.0, "projectile": "", "melee": true, "cooldown": 1.0, "faces_left": true},
+	"hoplite": {"texture": preload("res://assets/boss/norfolk_spartan.png"), "scale": 0.17,
+		"health": 75.0, "speed": 90.0, "projectile": "spear", "melee": false, "cooldown": 2.0, "faces_left": true},
 	"crow": {"sheet": preload("res://assets/boss/eagle_fly.png"), "frame": Vector2(202, 182), "frames": 8, "scale": 0.32,
 		"health": 40.0, "speed": 120.0, "projectile": "feather", "melee": false, "cooldown": 2.0, "faces_left": false, "flying": true},
 	"cub": {"sheet": preload("res://assets/boss/morgan_bear_run.png"), "frame": Vector2(215, 196), "frames": 12, "scale": 0.32,
@@ -47,6 +68,7 @@ static func make_sprite(cfg: Dictionary) -> Node2D:
 		sp.texture = cfg["texture"]
 		sp.scale = Vector2.ONE * cfg["scale"]
 		sp.name = "Sprite2D"
+		if cfg.has("tint"): sp.modulate = cfg["tint"]
 		# little bob so single-frame art feels alive
 		var t := sp.create_tween().set_loops()
 		t.tween_property(sp, "position:y", -3.0, 0.3)
@@ -54,7 +76,7 @@ static func make_sprite(cfg: Dictionary) -> Node2D:
 		return sp
 	var frames := SpriteFrames.new()
 	frames.add_animation("walk")
-	frames.set_animation_speed("walk", 12)
+	frames.set_animation_speed("walk", cfg.get("fps", 12))
 	var fsize: Vector2 = cfg["frame"]
 	for i in cfg["frames"]:
 		var at := AtlasTexture.new()
@@ -66,6 +88,7 @@ static func make_sprite(cfg: Dictionary) -> Node2D:
 	anim.sprite_frames = frames
 	anim.scale = Vector2.ONE * cfg["scale"]
 	anim.play("walk")
+	if cfg.has("tint"): anim.modulate = cfg["tint"]
 	return anim
 
 # Playable area inside a room, in room-local pixels
@@ -198,22 +221,10 @@ func _spawnBoss() -> void:
 	var old = boss.get_node("Sprite2D")
 	boss.remove_child(old)
 	old.free()
-	var frames := SpriteFrames.new()
-	frames.add_animation("walk")
-	frames.set_animation_speed("walk", cfg["fps"])
-	var fsize: Vector2 = cfg["frame"]
-	for i in cfg["frames"]:
-		var at := AtlasTexture.new()
-		at.atlas = cfg["sheet"]
-		at.region = Rect2(i * fsize.x, 0, fsize.x, fsize.y)
-		frames.add_frame("walk", at)
-	var anim := AnimatedSprite2D.new()
-	anim.name = "Sprite2D"
-	anim.sprite_frames = frames
+	var anim := make_sprite(cfg)
 	anim.position = Vector2(25, 0)
-	anim.scale = Vector2.ONE * cfg["scale"]
-	anim.play("walk")
 	boss.add_child(anim)
+	boss.taunts = cfg.get("taunts", [])
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(110, 120)
 	var col: CollisionShape2D = boss.get_node("CollisionShape2D")
@@ -287,6 +298,7 @@ func _process(delta: float) -> void:
 	if active and not cleared and aliveMonsters() == 0:
 		cleared = true
 		monsters.clear()
+		Globals.rooms_cleared += 1
 		if kind != "boss":
 			Sfx.play("clear")
 			Globals.room_status.emit("Room clear! Walk to a door and press E")

@@ -17,6 +17,11 @@ signal died(enemy)
 @export var faces_left := true
 ## Birds fly over desks and turn to face Peri (their sprite is drawn from above, beak up)
 @export var flying := false
+## Boss lines shown in a speech bubble: [fight start, phase 2, phase 3]
+var taunts: Array = []
+## Bosses have 3 phases (design doc R-2.8): 100-66%, 66-33%, below 33%
+var phase := 1
+var knock := Vector2.ZERO
 var charge_time := 0.0
 var charge_dir := Vector2.ZERO
 
@@ -47,6 +52,8 @@ func _ready() -> void:
 	# Fade in
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.4)
+	if is_boss and not taunts.is_empty():
+		get_tree().create_timer(0.9).timeout.connect(func(): if is_inside_tree(): say(taunts[0]))
 
 var detour_time := 0.0
 var detour_dir := Vector2.ZERO
@@ -95,6 +102,12 @@ func _physics_process(delta: float) -> void:
 			shoot_ring()
 		elif boss_style == "hornet":
 			hornet_attack(to_player)
+		elif boss_style == "stampede":
+			stampede(to_player)
+		elif boss_style == "bulldog":
+			bulldog_attack(to_player)
+		elif boss_style == "spartan":
+			spartan_attack(to_player)
 		else:
 			shoot_spread(to_player)
 
@@ -105,6 +118,9 @@ func _physics_process(delta: float) -> void:
 	elif sprite is Sprite2D and abs(velocity.x) > 1.0:
 		sprite.flip_h = (velocity.x > 0) == faces_left
 
+	if knock.length() > 5.0:
+		velocity += knock
+		knock = knock.move_toward(Vector2.ZERO, 2400.0 * delta)
 	move_and_slide()
 	for i in get_slide_collision_count():
 		var other = get_slide_collision(i).get_collider()
@@ -226,6 +242,13 @@ func apply_damage(amount: float) -> void:
 	health -= amount
 	Sfx.play("hit")
 	_spark()
+	if is_instance_valid(player):
+		var away: Vector2 = (_center() - player.global_position).normalized()
+		knock = away * (90.0 if is_boss else 320.0)
+	if is_boss and health > 0:
+		var want := 1 if health > max_health * 0.66 else (2 if health > max_health * 0.33 else 3)
+		if want > phase:
+			_phase_up(want)
 	if sprite:
 		var t := create_tween()
 		t.tween_property(sprite, "modulate", Color(3, 3, 3), 0.05)
@@ -246,6 +269,7 @@ func _die() -> void:
 		Sfx.play("hit")
 		Globals.boss_defeated.emit(self)
 		return
+	Globals.kills += 1
 	_vanish("enemy_die")
 
 func finish_off() -> void:
@@ -267,6 +291,121 @@ func _vanish(sound: String) -> void:
 	t.tween_property(self, "scale", scale * 1.4, 0.15)
 	t.parallel().tween_property(self, "modulate:a", 0.0, 0.15)
 	t.tween_callback(queue_free)
+
+func _phase_up(p: int) -> void:
+	# Clear cue for every phase change: roar, flash, shake, faster attacks, a taunt
+	phase = p
+	attack_cooldown *= 0.8
+	chase_speed *= 1.15
+	Sfx.play("boss_die")
+	var game = get_tree().current_scene
+	if game and game.has_method("shake"):
+		game.shake(10.0)
+	if sprite:
+		var t := create_tween()
+		for i in 3:
+			t.tween_property(sprite, "modulate", Color(2.2, 1.2, 0.4), 0.1)
+			t.tween_property(sprite, "modulate", Color.WHITE, 0.1)
+	Globals.room_status.emit("%s enters phase %d!" % [boss_name, p])
+	if taunts.size() >= p:
+		say(taunts[p - 1])
+	if boss_style == "bulldog" and get_parent().has_method("_spawnEnemy"):
+		for i in 2:
+			get_parent()._spawnEnemy(player)
+
+func say(text: String) -> void:
+	var old = get_node_or_null("Taunt")
+	if old: old.queue_free()
+	var l := Label.new()
+	l.name = "Taunt"
+	l.text = text
+	l.add_theme_font_override("font", preload("res://assets/fonts/game_font.tres"))
+	l.add_theme_font_size_override("font_size", 20)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 8)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.size = Vector2(420, 30)
+	l.position = Vector2(-185, -120)
+	l.z_index = 20
+	add_child(l)
+	var t := l.create_tween()
+	t.tween_interval(2.4)
+	t.tween_property(l, "modulate:a", 0.0, 0.5)
+	t.tween_callback(l.queue_free)
+
+func _telegraph(time: float) -> void:
+	# Wind-up glow so Peri can see the attack coming
+	if sprite:
+		var t := create_tween()
+		t.tween_property(sprite, "modulate", Color(1.8, 0.7, 0.5), time * 0.8)
+		t.tween_property(sprite, "modulate", Color.WHITE, time * 0.2)
+	await get_tree().create_timer(time).timeout
+
+func stampede(direction: Vector2) -> void:
+	# Bison: lowers its head, charges, and from phase 2 stomps a shockwave when it lands
+	can_attack = false
+	attack_timer.start(attack_cooldown)
+	await _telegraph(0.55)
+	if not is_inside_tree() or health <= 0:
+		return
+	var dir: Vector2 = (player.global_position - _center()).normalized() if is_instance_valid(player) else direction
+	for n in (2 if phase >= 3 else 1):
+		charge_dir = dir
+		charge_time = 0.75
+		await get_tree().create_timer(0.8).timeout
+		if not is_inside_tree() or health <= 0:
+			return
+		if phase >= 2:
+			_ring(8 if phase == 2 else 12)
+		if is_instance_valid(player):
+			dir = (player.global_position - _center()).normalized()
+
+func bulldog_attack(direction: Vector2) -> void:
+	# Bulldog: quick lunge, then a bark shockwave; calls pups in phases 2 and 3
+	can_attack = false
+	attack_timer.start(attack_cooldown)
+	await _telegraph(0.35)
+	if not is_inside_tree() or health <= 0:
+		return
+	charge_dir = (player.global_position - _center()).normalized() if is_instance_valid(player) else direction
+	charge_time = 0.4
+	await get_tree().create_timer(0.45).timeout
+	if not is_inside_tree() or health <= 0:
+		return
+	_ring(6 + phase * 2)
+
+var spartan_turn := 0
+func spartan_attack(direction: Vector2) -> void:
+	# Spartan: spear throws, a shield charge from phase 2, a spear volley in phase 3
+	can_attack = false
+	attack_timer.start(attack_cooldown)
+	spartan_turn += 1
+	var kind := projectile_kind
+	projectile_kind = "spear"
+	if phase >= 2 and spartan_turn % 3 == 0:
+		await _telegraph(0.45)
+		if not is_inside_tree() or health <= 0:
+			return
+		charge_dir = (player.global_position - _center()).normalized() if is_instance_valid(player) else direction
+		charge_time = 0.6
+	elif phase >= 3 and spartan_turn % 3 == 1:
+		await _telegraph(0.4)
+		if not is_inside_tree() or health <= 0:
+			return
+		_ring(10)
+	else:
+		await _telegraph(0.3)
+		if not is_inside_tree() or health <= 0:
+			return
+		var to_p: Vector2 = (player.global_position - _center()).normalized() if is_instance_valid(player) else direction
+		for a in ([-0.25, 0.0, 0.25] if phase >= 2 else [-0.12, 0.12]):
+			_fire(to_p.rotated(a))
+	projectile_kind = kind
+
+func _ring(count: int) -> void:
+	var offset := randf() * TAU
+	for i in count:
+		_fire(Vector2.from_angle(offset + TAU * i / count))
 
 func _on_wander_timer_timeout() -> void:
 	pass

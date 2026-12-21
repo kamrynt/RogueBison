@@ -3,7 +3,7 @@ extends CanvasLayer
 
 @onready var player = %Character
 @onready var health: HealthComponent = player.get_node("HealthComponent")
-const FONT := preload("res://assets/fonts/PixelifySans-Bold.ttf")
+const FONT := preload("res://assets/fonts/game_font.tres")
 const HEARTS := preload("res://assets/hud/health.png")          # full, full, half (44px each)
 const BOSS_FRAME := preload("res://assets/hud/bosshealthbar.png") # 724x87 gold frame
 const HP_PER_HEART := 20.0

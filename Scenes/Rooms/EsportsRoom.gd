@@ -1,5 +1,5 @@
 extends Room
-## Esports lounge room, built in code from a pre-drawn background (original pixel art).
+## Art room (Yard, Arena, Field, Esports, Auditorium): built in code from a pre-drawn background.
 
 @export var background: Texture2D
 ## Height of the back wall in pixels (floor starts below it)

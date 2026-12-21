@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://Scenes/Rooms/EsportsRoom.gd" id="1_room"]
+[ext_resource type="Texture2D" path="res://assets/rooms/field_2.png" id="2_bg"]
+
+[node name="FieldNormal_02" type="Node2D"]
+script = ExtResource("1_room")
+background = ExtResource("2_bg")
+wall_top = 150.0
+obstacles = Array[Rect2]([Rect2(220, 296, 160, 60), Rect2(820, 526, 160, 60)])

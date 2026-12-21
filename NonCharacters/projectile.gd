@@ -20,6 +20,12 @@ func _ready() -> void:
 			rotation = direction.angle() + 0.65  # vane tip leads
 			speed = 300.0
 			damage = 6.0  # birds throw three at a time
+		"spear":
+			if spr:
+				spr.scale = Vector2(3.0, 0.6)
+				spr.modulate = Color(1.0, 0.8, 0.3)
+			rotation = direction.angle()
+			speed = 340.0
 		"sting":
 			if spr: spr.modulate = Color(1, 0.9, 0.2)
 			speed = 380.0

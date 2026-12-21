@@ -60,6 +60,8 @@ func apply_damage(amount: float) -> void:
 	if dead or invuln > 0.0:
 		return
 	invuln = invulnerable_time
+	# Isaac-style: every hit costs exactly half a heart (10) or a full heart (20)
+	amount = 10.0 if amount < 15.0 else 20.0
 	healthNode.handleDamage(amount)
 	Sfx.play("hurt")
 	var game = get_tree().current_scene
